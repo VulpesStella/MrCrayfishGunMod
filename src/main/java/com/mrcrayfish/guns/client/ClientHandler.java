@@ -92,12 +92,13 @@ public class ClientHandler {
                 return -1;
             }
             if (index == 0 && GunItemData.hasTag(stack) && GunItemData.getTag(stack).contains("Color", Tag.TAG_INT)) {
-                return GunItemData.getTag(stack).getInt("Color");
+                return GunItemData.getTag(stack).getInt("Color") | 0xFF000000;
             }
             if (index == 0 && stack.getItem() instanceof IAttachment) {
                 ItemStack renderingWeapon = GunRenderingHandler.get().getRenderingWeapon();
                 if (renderingWeapon != null) {
-                    return Minecraft.getInstance().getItemColors().getColor(renderingWeapon, index);
+                    int c = Minecraft.getInstance().getItemColors().getColor(renderingWeapon, index);
+                    if (c != -1) return c | 0xFF000000;
                 }
             }
             if (index == 2) // Reticle colour

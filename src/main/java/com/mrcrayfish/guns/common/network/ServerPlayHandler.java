@@ -245,7 +245,7 @@ public class ServerPlayHandler
                 if(dyeStack.getItem() instanceof DyeItem)
                 {
                     DyeItem dyeItem = (DyeItem) dyeStack.getItem();
-                    int color = dyeItem.getDyeColor().getTextColor();
+                    int color = dyeItem.getDyeColor().getTextureDiffuseColor();
 
                     if(IColored.isDyeable(stack))
                     {
