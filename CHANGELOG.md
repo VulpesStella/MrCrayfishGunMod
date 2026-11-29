@@ -4,6 +4,12 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [Unreleased]
+
+### Added
+
+- Build the mod automatically on every push to `dev` and every pull request, and publish the mod jar as a downloadable artifact of each run.
+
 ## 1.4.21 - 2026-09-26
 
 For Minecraft 1.21.1 on NeoForge.
