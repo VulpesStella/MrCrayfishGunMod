@@ -6,11 +6,23 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [1.4.22] - 2026-11-30
+
+For Minecraft 1.21.1 on NeoForge.
+
 ### Added
 
 - Build the mod automatically on every push to `dev` and every pull request, and publish the mod jar as a downloadable artifact of each run.
 
-## 1.4.21 - 2026-09-26
+### Changed
+
+- Add prcwak to the mod's author credits.
+
+### Fixed
+
+- Fix attachments not rendering after they are coloured.
+
+## [1.4.21] - 2026-09-26
 
 For Minecraft 1.21.1 on NeoForge.
 
