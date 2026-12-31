@@ -1,5 +1,6 @@
 package com.mrcrayfish.guns.entity;
 
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.particles.ParticleTypes;
@@ -112,6 +113,30 @@ public abstract class ThrowableItemEntity extends ThrowableProjectile implements
     }
 
     public void onDeath() {}
+
+    @Override
+    public void addAdditionalSaveData(CompoundTag tag)
+    {
+        super.addAdditionalSaveData(tag);
+        if(!this.item.isEmpty())
+            tag.put("GrenadeItem", this.item.save(this.registryAccess()));
+        tag.putBoolean("ShouldBounce", this.shouldBounce);
+        tag.putFloat("GravityVelocity", this.gravityVelocity);
+        // tickCount restarts at 0 on load, so store what is left of the fuse
+        tag.putInt("MaxLife", this.maxLife - this.tickCount);
+    }
+
+    @Override
+    public void readAdditionalSaveData(CompoundTag tag)
+    {
+        super.readAdditionalSaveData(tag);
+        if(!tag.contains("MaxLife"))
+            return;
+        this.item = ItemStack.parseOptional(this.registryAccess(), tag.getCompound("GrenadeItem"));
+        this.shouldBounce = tag.getBoolean("ShouldBounce");
+        this.gravityVelocity = tag.getFloat("GravityVelocity");
+        this.maxLife = tag.getInt("MaxLife");
+    }
 
     @Override
     protected void onHit(HitResult result)

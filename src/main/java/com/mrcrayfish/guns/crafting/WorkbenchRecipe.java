@@ -102,11 +102,15 @@ public class WorkbenchRecipe implements Recipe<RecipeInput>
 
     public boolean hasMaterials(Player player)
     {
-        return this.materials.stream().allMatch(ingredient -> InventoryUtil.hasWorkstationIngredient(player, ingredient));
+        return InventoryUtil.planPayment(player.getInventory().items, this.materials) != null;
     }
 
     public void consumeMaterials(Player player)
     {
-        this.materials.forEach(ingredient -> InventoryUtil.removeWorkstationIngredient(player, ingredient));
+        int[] take = InventoryUtil.planPayment(player.getInventory().items, this.materials);
+        for(int i = 0; take != null && i < take.length; i++)
+        {
+            player.getInventory().items.get(i).shrink(take[i]);
+        }
     }
 }

@@ -89,10 +89,11 @@ public class ReloadHandler
                 if(stack.getItem() instanceof GunItem)
                 {
                     CompoundTag tag = StackData.get(stack);
-                    if(tag != null && !tag.contains("IgnoreAmmo", Tag.TAG_BYTE))
+                    // No data yet (freshly crafted gun) means an empty magazine
+                    if(tag == null || !tag.getBoolean("IgnoreAmmo"))
                     {
                         Gun gun = ((GunItem) stack.getItem()).getModifiedGun(stack);
-                        if(tag.getInt("AmmoCount") >= GunEnchantmentHelper.getAmmoCapacity(stack, gun))
+                        if(tag != null && tag.getInt("AmmoCount") >= GunEnchantmentHelper.getAmmoCapacity(stack, gun))
                             return;
                         if(!GunReloadEvent.PRE.invoker().allowReload(player, stack))
                             return;
@@ -128,7 +129,7 @@ public class ReloadHandler
         if(!(stack.getItem() instanceof GunItem))
             return true;
         CompoundTag tag = StackData.get(stack);
-        if(tag == null || tag.contains("IgnoreAmmo", Tag.TAG_BYTE))
+        if(tag == null || tag.getBoolean("IgnoreAmmo"))
             return false;
         Gun gun = ((GunItem) stack.getItem()).getModifiedGun(stack);
         return tag.getInt("AmmoCount") >= GunEnchantmentHelper.getAmmoCapacity(stack, gun);

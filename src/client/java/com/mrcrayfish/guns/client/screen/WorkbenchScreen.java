@@ -63,7 +63,7 @@ public class WorkbenchScreen extends AbstractContainerScreen<WorkbenchContainer>
     private WorkbenchBlockEntity workbench;
     private Button btnCraft;
     private CheckBox checkBoxMaterials;
-    private ItemStack displayStack;
+    private ItemStack displayStack = ItemStack.EMPTY;
 
     public WorkbenchScreen(WorkbenchContainer container, Inventory playerInventory, Component title) {
         super(container, playerInventory, title);
@@ -139,6 +139,8 @@ public class WorkbenchScreen extends AbstractContainerScreen<WorkbenchContainer>
         super.init();
         if (!this.tabs.isEmpty()) {
             this.topPos += 28;
+        } else {
+            return; // a data pack removed every recipe: empty screen, nothing to craft
         }
         this.addRenderableWidget(Button.builder(Component.literal("<"), button ->
         {
@@ -174,6 +176,9 @@ public class WorkbenchScreen extends AbstractContainerScreen<WorkbenchContainer>
     @Override
     public void containerTick() {
         super.containerTick();
+        if (this.tabs.isEmpty()) {
+            return;
+        }
 
         for (MaterialItem material : this.materials) {
             material.tick();
@@ -253,7 +258,6 @@ public class WorkbenchScreen extends AbstractContainerScreen<WorkbenchContainer>
 
     @Override
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTicks) {
-        this.renderBackground(graphics, mouseX, mouseY, partialTicks);
         super.render(graphics, mouseX, mouseY, partialTicks);
         this.renderTooltip(graphics, mouseX, mouseY);
 
@@ -442,6 +446,8 @@ public class WorkbenchScreen extends AbstractContainerScreen<WorkbenchContainer>
                 return;
 
             this.updateEnabledState();
+            if (this.displayStacks.isEmpty())
+                return;
             long currentTime = System.currentTimeMillis();
             if (currentTime - this.lastTime >= 1000) {
                 this.displayIndex = (this.displayIndex + 1) % this.displayStacks.size();
@@ -450,7 +456,10 @@ public class WorkbenchScreen extends AbstractContainerScreen<WorkbenchContainer>
         }
 
         public ItemStack getDisplayStack() {
-            return this.ingredient != null ? this.displayStacks.get(this.displayIndex) : ItemStack.EMPTY;
+            if (this.ingredient == null)
+                return ItemStack.EMPTY;
+            // An ingredient tag with no items: show a barrier, the recipe stays disabled
+            return this.displayStacks.isEmpty() ? new ItemStack(Items.BARRIER) : this.displayStacks.get(this.displayIndex);
         }
 
         public void updateEnabledState() {

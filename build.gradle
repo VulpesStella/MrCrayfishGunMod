@@ -31,6 +31,8 @@ dependencies {
     modImplementation "net.fabricmc:fabric-loader:${project.loader_version}"
     modImplementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_version}"
     modImplementation files("libs/framework-fabric-1.21.1-0.13.11.jar")
+    // Loom does not unpack jar-in-jar for file dependencies; without these the dev launch fails
+    runtimeOnly zipTree("libs/framework-fabric-1.21.1-0.13.11.jar").matching { include "META-INF/jars/*.jar" }
     testImplementation "net.fabricmc:fabric-loader-junit:${project.loader_version}"
 }
 

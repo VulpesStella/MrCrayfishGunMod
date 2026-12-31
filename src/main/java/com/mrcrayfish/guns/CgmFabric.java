@@ -29,6 +29,8 @@ public class CgmFabric implements ModInitializer {
     @Override
     public void onInitialize() {
         Config.load();
+        net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents.SERVER_STARTING.register(com.mrcrayfish.guns.util.StackData::setServer);
+        net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents.SERVER_STOPPED.register(server -> com.mrcrayfish.guns.util.StackData.setServer(null));
         ModSounds.register();
         ModItems.register();
         com.mrcrayfish.guns.init.ModBlocks.register();

@@ -21,7 +21,7 @@ build
 eclipse
 run
 logs
-libs
+libs/*
 
 classes
 src/generated/resources/.cache/*
@@ -29,8 +29,8 @@ src/generated/resources/.cache/*
 docs/compat-redline-1.20.1/evidence/
 docs/migration/evidence/
 # fabric migration
-libs/
+libs/*
 run/
 *.log
 
-libs/*.jar
+!libs/README.md

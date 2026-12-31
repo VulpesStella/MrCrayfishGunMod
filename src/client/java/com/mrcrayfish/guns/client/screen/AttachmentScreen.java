@@ -72,7 +72,6 @@ public class AttachmentScreen extends AbstractContainerScreen<AttachmentContaine
 
     @Override
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTicks) {
-        this.renderBackground(graphics, mouseX, mouseY, partialTicks);
         super.render(graphics, mouseX, mouseY, partialTicks);
         this.renderTooltip(graphics, mouseX, mouseY); //Render tool tips
         this.renderPieces(graphics, mouseX, mouseY);

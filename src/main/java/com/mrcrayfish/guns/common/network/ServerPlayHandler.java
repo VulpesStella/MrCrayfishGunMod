@@ -250,7 +250,7 @@ public class ServerPlayHandler
         ItemStack dye = workbench.getWorkbench().getInventory().get(0);
         if(dye.getItem() instanceof net.minecraft.world.item.DyeItem dyeItem && result.getItem() instanceof com.mrcrayfish.guns.item.IColored colored && colored.canColor(result))
         {
-            colored.setColor(result, dyeItem.getDyeColor().getTextureDiffuseColor());
+            colored.setColor(result, dyeItem.getDyeColor().getTextureDiffuseColor() & 0xFFFFFF);
             workbench.getWorkbench().removeItem(0, 1);
         }
         level.addFreshEntity(new ItemEntity(level, pos.getX() + 0.5, pos.getY() + 1.125, pos.getZ() + 0.5, result));
@@ -346,7 +346,7 @@ public class ServerPlayHandler
 
         net.minecraft.world.item.DyeColor color = net.minecraft.world.item.DyeColor.byId(dye);
         int value = color.getTextureDiffuseColor() & 0xFFFFFF;
-        if(colored.hasColor(stack) && colored.getColor(stack) == value)
+        if(colored.hasColor(stack) && (colored.getColor(stack) & 0xFFFFFF) == value)
             return;
 
         if(!player.isCreative())

@@ -8,6 +8,9 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.CustomData;
 
 import java.util.function.Consumer;
+import java.util.function.Supplier;
+import net.minecraft.core.HolderLookup;
+import net.minecraft.server.MinecraftServer;
 import com.google.gson.JsonElement;
 import com.mojang.serialization.JsonOps;
 
@@ -19,6 +22,26 @@ public final class StackData
 {
     private static final RegistryAccess.Frozen BUILTIN_REGISTRIES = RegistryAccess.fromRegistryOfRegistries(BuiltInRegistries.REGISTRY);
     private StackData() {}
+
+    // Set by each side's entrypoint; dynamic registries (enchantments) only exist there
+    private static volatile MinecraftServer server;
+    public static volatile Supplier<HolderLookup.Provider> clientRegistries = () -> null;
+
+    public static void setServer(MinecraftServer value)
+    {
+        server = value;
+    }
+
+    private static HolderLookup.Provider registries()
+    {
+        MinecraftServer current = server;
+        if(current != null && current.isSameThread())
+            return current.registryAccess();
+        HolderLookup.Provider client = clientRegistries.get();
+        if(client != null)
+            return client;
+        return current != null ? current.registryAccess() : BUILTIN_REGISTRIES;
+    }
 
     public static CompoundTag get(ItemStack stack)
     {
@@ -43,7 +66,7 @@ public final class StackData
 
     public static ItemStack parseItem(CompoundTag tag)
     {
-        return ItemStack.parseOptional(BUILTIN_REGISTRIES, tag);
+        return ItemStack.parseOptional(registries(), tag);
     }
 
     public static ItemStack parseItem(JsonElement json)
