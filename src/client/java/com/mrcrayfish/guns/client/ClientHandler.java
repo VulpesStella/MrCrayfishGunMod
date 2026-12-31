@@ -58,6 +58,8 @@ import static com.mrcrayfish.guns.Reference.MOD_ID;
 public class ClientHandler {
     public static void init() {
         KeyBinds.register();
+        net.minecraft.client.gui.screens.MenuScreens.register(com.mrcrayfish.guns.init.ModContainers.ATTACHMENTS, com.mrcrayfish.guns.client.screen.AttachmentScreen::new);
+        net.minecraft.client.gui.screens.MenuScreens.register(com.mrcrayfish.guns.init.ModContainers.WORKBENCH, com.mrcrayfish.guns.client.screen.WorkbenchScreen::new);
         GunEntityRenderers.register();
         ParticleFactoryRegistry.register();
         PackHandler.register();

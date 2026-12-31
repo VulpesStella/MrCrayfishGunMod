@@ -17,9 +17,6 @@ import java.util.WeakHashMap;
  */
 public class SpreadTracker
 {
-    // TODO(config): projectileSpread.spreadThreshold (ms) and projectileSpread.maxCount
-    private static final int SPREAD_THRESHOLD = 300;
-    private static final int MAX_COUNT = 10;
 
     private static final Map<Player, SpreadTracker> TRACKER_MAP = new WeakHashMap<>();
 
@@ -33,14 +30,14 @@ public class SpreadTracker
         {
             MutableInt spreadCount = entry.getRight();
             long deltaTime = System.currentTimeMillis() - lastFire.getValue();
-            if(deltaTime < SPREAD_THRESHOLD)
+            if(deltaTime < com.mrcrayfish.guns.Config.get().projectileSpread.spreadThreshold)
             {
-                if(spreadCount.getValue() < MAX_COUNT)
+                if(spreadCount.getValue() < com.mrcrayfish.guns.Config.get().projectileSpread.maxCount)
                 {
                     spreadCount.increment();
 
                     /* Increases the spread count quicker if the player is not aiming down sight */
-                    if(spreadCount.getValue() < MAX_COUNT && !ModSyncedDataKeys.AIMING.getValue(player))
+                    if(spreadCount.getValue() < com.mrcrayfish.guns.Config.get().projectileSpread.maxCount && !ModSyncedDataKeys.AIMING.getValue(player))
                     {
                         spreadCount.increment();
                     }
@@ -59,7 +56,7 @@ public class SpreadTracker
         Pair<MutableLong, MutableInt> entry = SPREAD_TRACKER_MAP.get(item);
         if(entry != null)
         {
-            return (float) entry.getRight().getValue() / (float) MAX_COUNT;
+            return (float) entry.getRight().getValue() / (float) com.mrcrayfish.guns.Config.get().projectileSpread.maxCount;
         }
         return 0F;
     }

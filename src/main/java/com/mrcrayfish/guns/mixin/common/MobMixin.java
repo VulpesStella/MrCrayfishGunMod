@@ -14,11 +14,10 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(Mob.class)
 public class MobMixin
 {
-    // TODO(config): stunGrenades.blind.blindMobs (default true)
     @Inject(method = "setTarget", at = @At("HEAD"), cancellable = true)
     private void cgm$blockTargetWhileBlinded(LivingEntity target, CallbackInfo ci)
     {
-        if(target != null && ((Mob) (Object) this).hasEffect(ModEffects.BLINDED))
+        if(com.mrcrayfish.guns.Config.get().stunGrenades.blindMobs && target != null && ((Mob) (Object) this).hasEffect(ModEffects.BLINDED))
             ci.cancel();
     }
 }

@@ -4,6 +4,8 @@ import com.mrcrayfish.framework.api.FrameworkAPI;
 import com.mrcrayfish.guns.common.CustomGunLoader;
 import com.mrcrayfish.guns.common.NetworkGunManager;
 import com.mrcrayfish.guns.common.ProjectileManager;
+import com.mrcrayfish.guns.common.DelayedTask;
+import com.mrcrayfish.guns.common.ReloadTracker;
 import com.mrcrayfish.guns.common.SpreadTracker;
 import com.mrcrayfish.guns.entity.GrenadeEntity;
 import com.mrcrayfish.guns.entity.MissileEntity;
@@ -26,8 +28,14 @@ public class CgmFabric implements ModInitializer {
 
     @Override
     public void onInitialize() {
+        Config.load();
         ModSounds.register();
         ModItems.register();
+        com.mrcrayfish.guns.init.ModBlocks.register();
+        com.mrcrayfish.guns.init.ModTileEntities.register();
+        com.mrcrayfish.guns.init.ModContainers.register();
+        com.mrcrayfish.guns.init.ModRecipeTypes.register();
+        com.mrcrayfish.guns.init.ModRecipeSerializers.register();
         ModEffects.register();
         ModParticleTypes.register();
         ModEntities.register();
@@ -41,6 +49,8 @@ public class CgmFabric implements ModInitializer {
         NetworkGunManager.register();
         CustomGunLoader.register();
         SpreadTracker.register();
+        ReloadTracker.register();
+        DelayedTask.register();
         LOGGER.info("CGM Fabric: items, sounds, entities and network registered");
     }
 }

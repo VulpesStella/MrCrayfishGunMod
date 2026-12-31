@@ -27,8 +27,6 @@ import net.minecraft.world.phys.Vec3;
  */
 public abstract class ThrowableItemEntity extends ThrowableProjectile implements ISpawnData
 {
-    // TODO(config): gameplay.projectileSlowDownInFluids
-    private static final boolean SLOW_DOWN_IN_FLUIDS = true;
 
     private ItemStack item = ItemStack.EMPTY;
     private boolean shouldBounce;
@@ -97,7 +95,7 @@ public abstract class ThrowableItemEntity extends ThrowableProjectile implements
             return;
         }
 
-        if (SLOW_DOWN_IN_FLUIDS && (this.isInWater() || this.isInLava())) {
+        if (com.mrcrayfish.guns.Config.get().gameplay.projectileSlowDownInFluids && (this.isInWater() || this.isInLava())) {
             Vec3 delta = this.getDeltaMovement();
             double dx = delta.x;
             double dy = delta.y;

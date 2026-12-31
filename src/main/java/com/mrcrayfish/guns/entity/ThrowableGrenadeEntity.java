@@ -58,7 +58,6 @@ public class ThrowableGrenadeEntity extends ThrowableItemEntity
     @Override
     public void onDeath()
     {
-        // TODO(config): grenades.explosionRadius (5) and grenades.enableBlockRemoval (false)
-        GrenadeEntity.createExplosion(this, 5.0F, false);
+        GrenadeEntity.createExplosion(this, (float) com.mrcrayfish.guns.Config.get().grenades.explosionRadius, false);
     }
 }

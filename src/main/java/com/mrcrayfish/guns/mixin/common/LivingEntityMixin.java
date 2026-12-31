@@ -35,8 +35,7 @@ public class LivingEntityMixin
         double modified = strength;
         if(this.cgm$source.getDirectEntity() instanceof ProjectileEntity)
         {
-            // TODO(config): gameplay.enableKnockback and gameplay.knockbackStrength
-            modified = 0.15;
+            modified = com.mrcrayfish.guns.Config.get().gameplay.enableKnockback ? com.mrcrayfish.guns.Config.get().gameplay.knockbackStrength : 0.0;
         }
         instance.knockback(modified, x, z);
     }

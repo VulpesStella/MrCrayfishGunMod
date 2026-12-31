@@ -74,19 +74,8 @@ import java.util.function.Predicate;
 public class ProjectileEntity extends Entity implements ISpawnData
 {
     private static final Predicate<Entity> PROJECTILE_TARGETS = input -> input != null && input.isPickable() && !input.isSpectator();
-    // TODO(config): defaults of the reference Config
-    private static final boolean IGNORE_LEAVES_ENABLED = true;
-    private static final boolean SLOW_DOWN_IN_FLUIDS = true;
-    private static final double GROW_BOUNDING_BOX = 0.3;
-    private static final boolean HEAD_SHOTS = true;
-    private static final double HEAD_SHOT_MULTIPLIER = 1.25;
-    private static final double CRITICAL_MULTIPLIER = 1.5;
-    private static final boolean GLASS_BREAKING = true;
-    private static final float FRAGILE_BREAK_CHANCE = 1.0F;
-    private static final boolean FRAGILE_DROPS = true;
-    private static final boolean FIRE_BLOCKS = true;
 
-    private static final Predicate<BlockState> IGNORE_LEAVES = input -> input != null && IGNORE_LEAVES_ENABLED && input.getBlock() instanceof LeavesBlock;
+    private static final Predicate<BlockState> IGNORE_LEAVES = input -> input != null && com.mrcrayfish.guns.Config.get().gameplay.ignoreLeaves && input.getBlock() instanceof LeavesBlock;
 
     protected int shooterId;
     protected LivingEntity shooter;
@@ -282,7 +271,7 @@ public class ProjectileEntity extends Entity implements ISpawnData
             }
         }
 
-        if (SLOW_DOWN_IN_FLUIDS && (this.isInWater() || this.isInLava())) {
+        if (com.mrcrayfish.guns.Config.get().gameplay.projectileSlowDownInFluids && (this.isInWater() || this.isInLava())) {
             Vec3 delta = this.getDeltaMovement();
             double dx = delta.x;
             double dy = delta.y;
@@ -390,7 +379,7 @@ public class ProjectileEntity extends Entity implements ISpawnData
         boundingBox = boundingBox.expandTowards(0, expandHeight, 0);
 
         Vec3 hitPos = boundingBox.clip(startVec, endVec).orElse(null);
-        Vec3 grownHitPos = boundingBox.inflate(GROW_BOUNDING_BOX, 0, GROW_BOUNDING_BOX).clip(startVec, endVec).orElse(null);
+        Vec3 grownHitPos = boundingBox.inflate(com.mrcrayfish.guns.Config.get().gameplay.growBoundingBoxAmount, 0, com.mrcrayfish.guns.Config.get().gameplay.growBoundingBoxAmount).clip(startVec, endVec).orElse(null);
         if(hitPos == null && grownHitPos != null)
         {
             HitResult raytraceresult = rayTraceBlocks(this.level(), new ClipContext(startVec, grownHitPos, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, this), IGNORE_LEAVES);
@@ -403,7 +392,7 @@ public class ProjectileEntity extends Entity implements ISpawnData
 
         /* Check for headshot */
         boolean headshot = false;
-        if(HEAD_SHOTS && entity instanceof LivingEntity)
+        if(com.mrcrayfish.guns.Config.get().gameplay.enableHeadShots && entity instanceof LivingEntity)
         {
             IHeadshotBox<LivingEntity> headshotBox = (IHeadshotBox<LivingEntity>) BoundingBoxManager.getHeadshotBoxes(entity.getType());
             if(headshotBox != null)
@@ -415,7 +404,7 @@ public class ProjectileEntity extends Entity implements ISpawnData
                     Optional<Vec3> headshotHitPos = box.clip(startVec, endVec);
                     if(headshotHitPos.isEmpty())
                     {
-                        box = box.inflate(GROW_BOUNDING_BOX, 0, GROW_BOUNDING_BOX);
+                        box = box.inflate(com.mrcrayfish.guns.Config.get().gameplay.growBoundingBoxAmount, 0, com.mrcrayfish.guns.Config.get().gameplay.growBoundingBoxAmount);
                         headshotHitPos = box.clip(startVec, endVec);
                     }
                     if(headshotHitPos.isPresent() && (hitPos == null || headshotHitPos.get().distanceTo(hitPos) < 0.5))
@@ -454,15 +443,15 @@ public class ProjectileEntity extends Entity implements ISpawnData
             BlockState state = this.level().getBlockState(pos);
             Block block = state.getBlock();
 
-            if(GLASS_BREAKING && state.is(ModTags.Blocks.FRAGILE))
+            if(com.mrcrayfish.guns.Config.get().gameplay.enableGlassBreaking && state.is(ModTags.Blocks.FRAGILE))
             {
                 float destroySpeed = state.getDestroySpeed(this.level(), pos);
                 if(destroySpeed >= 0)
                 {
-                    float chance = FRAGILE_BREAK_CHANCE / (destroySpeed + 1);
+                    float chance = (float) com.mrcrayfish.guns.Config.get().gameplay.fragileBaseBreakChance / (destroySpeed + 1);
                     if(this.random.nextFloat() < chance)
                     {
-                        this.level().destroyBlock(pos, FRAGILE_DROPS);
+                        this.level().destroyBlock(pos, com.mrcrayfish.guns.Config.get().gameplay.fragileBlockDrops);
                     }
                 }
             }
@@ -495,7 +484,7 @@ public class ProjectileEntity extends Entity implements ISpawnData
             }
 
             int fireStarterLevel = GunEnchantmentHelper.getLevel(this.weapon, ModEnchantments.FIRE_STARTER);
-            if(fireStarterLevel > 0 && FIRE_BLOCKS)
+            if(fireStarterLevel > 0 && com.mrcrayfish.guns.Config.get().gameplay.setFireToBlocks)
             {
                 BlockPos offsetPos = pos.relative(blockHitResult.getDirection());
                 if(BaseFireBlock.canBePlacedAt(this.level(), offsetPos, blockHitResult.getDirection()))
@@ -551,7 +540,7 @@ public class ProjectileEntity extends Entity implements ISpawnData
 
         if(headshot)
         {
-            damage *= HEAD_SHOT_MULTIPLIER;
+            damage *= com.mrcrayfish.guns.Config.get().gameplay.headShotDamageMultiplier;
         }
 
         DamageSource source = ModDamageTypes.Sources.projectile(this.level().registryAccess(), this, this.shooter);
@@ -677,7 +666,7 @@ public class ProjectileEntity extends Entity implements ISpawnData
         float chance = GunModifierHelper.getCriticalChance(weapon);
         if(rand.nextFloat() < chance)
         {
-            return (float) (damage * CRITICAL_MULTIPLIER);
+            return (float) (damage * com.mrcrayfish.guns.Config.get().gameplay.criticalDamageMultiplier);
         }
         return damage;
     }
