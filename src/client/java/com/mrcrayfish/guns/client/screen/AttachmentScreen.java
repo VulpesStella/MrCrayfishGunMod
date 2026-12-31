@@ -75,6 +75,7 @@ public class AttachmentScreen extends AbstractContainerScreen<AttachmentContaine
         this.renderBackground(graphics, mouseX, mouseY, partialTicks);
         super.render(graphics, mouseX, mouseY, partialTicks);
         this.renderTooltip(graphics, mouseX, mouseY); //Render tool tips
+        this.renderPieces(graphics, mouseX, mouseY);
         this.renderSwatches(graphics, mouseX, mouseY);
 
         int startX = (this.width - this.imageWidth) / 2;
@@ -97,6 +98,19 @@ public class AttachmentScreen extends AbstractContainerScreen<AttachmentContaine
     /* Colour swatches to the right of the window: 16 dyes in two columns and a reset below them. */
     private static final int SWATCH = 10;
 
+    /* Attachment slot being painted, or -1 for the weapon. */
+    private int piece = -1;
+
+    private ItemStack paintTarget() {
+        if (this.piece != -1 && this.menu.getSlot(this.piece).getItem().isEmpty()) this.piece = -1;
+        return this.piece == -1 ? this.minecraft.player.getMainHandItem() : this.menu.getSlot(this.piece).getItem();
+    }
+
+    private boolean canPaint() {
+        ItemStack stack = this.paintTarget();
+        return stack.getItem() instanceof com.mrcrayfish.guns.item.IColored colored && colored.canColor(stack);
+    }
+
     private int swatchAt(double mouseX, double mouseY) {
         int x = (int) Math.floor((mouseX - this.leftPos - this.imageWidth - 3) / (SWATCH + 1));
         int y = (int) Math.floor((mouseY - this.topPos - 4) / (SWATCH + 1));
@@ -110,14 +124,59 @@ public class AttachmentScreen extends AbstractContainerScreen<AttachmentContaine
         return this.minecraft.player.isCreative() || this.minecraft.player.getInventory().contains(new ItemStack(item));
     }
 
+    /* Piece buttons under the colours: the weapon and each equipped attachment. */
+    private List<Integer> pieces() {
+        List<Integer> pieces = new ArrayList<>();
+        pieces.add(-1);
+        for (int i = 0; i < IAttachment.Type.values().length; i++) {
+            if (!this.menu.getSlot(i).getItem().isEmpty()) pieces.add(i);
+        }
+        return pieces;
+    }
+
+    private int pieceX(int n) {
+        return this.leftPos + this.imageWidth + 3 + (n % 2) * 19;
+    }
+
+    private int pieceY(int n) {
+        return this.topPos + 107 + (n / 2) * 19;
+    }
+
+    private int pieceAt(double mouseX, double mouseY) {
+        for (int n = 0; n < this.pieces().size(); n++) {
+            if (mouseX >= this.pieceX(n) && mouseX < this.pieceX(n) + 18 && mouseY >= this.pieceY(n) && mouseY < this.pieceY(n) + 18) return n;
+        }
+        return -1;
+    }
+
+    private void renderPieces(GuiGraphics graphics, int mouseX, int mouseY) {
+        List<Integer> pieces = this.pieces();
+        for (int n = 0; n < pieces.size(); n++) {
+            int x = this.pieceX(n), y = this.pieceY(n), slot = pieces.get(n);
+            ItemStack stack = slot == -1 ? this.minecraft.player.getMainHandItem() : this.menu.getSlot(slot).getItem();
+            graphics.fill(x, y, x + 18, y + 18, slot == this.piece ? 0xFFFFFF00 : 0xFF000000);
+            graphics.fill(x + 1, y + 1, x + 17, y + 17, 0xFF8B8B8B);
+            graphics.renderItem(stack, x + 1, y + 1);
+        }
+
+        int hovered = this.pieceAt(mouseX, mouseY);
+        if (hovered != -1) {
+            int slot = pieces.get(hovered);
+            ItemStack stack = slot == -1 ? this.minecraft.player.getMainHandItem() : this.menu.getSlot(slot).getItem();
+            graphics.renderTooltip(this.font, Component.translatable("container.cgm.attachments.paint", stack.getHoverName()), mouseX, mouseY);
+        }
+    }
+
     private void renderSwatches(GuiGraphics graphics, int mouseX, int mouseY) {
+        ItemStack target = this.paintTarget();
+        boolean paintable = this.canPaint();
         for (int i = 0; i <= 16; i++) {
             int x = this.leftPos + this.imageWidth + 3 + (i % 2) * (SWATCH + 1);
             int y = this.topPos + 4 + (i / 2) * (SWATCH + 1);
             graphics.fill(x, y, x + SWATCH, y + SWATCH, this.swatchAt(mouseX, mouseY) == i ? 0xFFFFFFFF : 0xFF000000);
             if (i < 16) {
                 int color = net.minecraft.world.item.DyeColor.byId(i).getTextureDiffuseColor() & 0xFFFFFF;
-                graphics.fill(x + 1, y + 1, x + SWATCH - 1, y + SWATCH - 1, (this.hasDye(i) ? 0xFF000000 : 0x40000000) | color);
+                graphics.fill(x + 1, y + 1, x + SWATCH - 1, y + SWATCH - 1, (paintable && this.hasDye(i) ? 0xFF000000 : 0x40000000) | color);
             } else {
                 graphics.fill(x + 1, y + 1, x + SWATCH - 1, y + SWATCH - 1, 0xFF8B8B8B);
                 graphics.drawString(this.font, "x", x + 2, y, 0xFFFFFF, false);
@@ -127,11 +186,15 @@ public class AttachmentScreen extends AbstractContainerScreen<AttachmentContaine
         int index = this.swatchAt(mouseX, mouseY);
         if (index == -1) return;
         List<Component> lines = new ArrayList<>();
+        lines.add(Component.translatable("container.cgm.attachments.painting", target.getHoverName()));
+        if (!paintable) {
+            lines.add(Component.translatable("container.cgm.attachments.no_color").withStyle(ChatFormatting.RED));
+        }
         if (index == 16) {
             lines.add(Component.translatable("container.cgm.attachments.remove_color"));
         } else {
             lines.add(Component.translatable("color.minecraft." + net.minecraft.world.item.DyeColor.byId(index).getName()));
-            if (!this.hasDye(index)) {
+            if (paintable && !this.hasDye(index)) {
                 lines.add(Component.translatable("container.cgm.attachments.needs_dye").withStyle(ChatFormatting.RED));
             }
         }
@@ -243,9 +306,15 @@ public class AttachmentScreen extends AbstractContainerScreen<AttachmentContaine
 
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
+        int clicked = this.pieceAt(mouseX, mouseY);
+        if (clicked != -1) {
+            this.piece = this.pieces().get(clicked);
+            return true;
+        }
+
         int swatch = this.swatchAt(mouseX, mouseY);
         if (swatch != -1 && button == GLFW.GLFW_MOUSE_BUTTON_LEFT) {
-            com.mrcrayfish.guns.network.PacketHandler.getPlayChannel().sendToServer(new com.mrcrayfish.guns.network.message.C2SMessageDye(swatch == 16 ? -1 : swatch));
+            com.mrcrayfish.guns.network.PacketHandler.getPlayChannel().sendToServer(new com.mrcrayfish.guns.network.message.C2SMessageDye(this.piece, swatch == 16 ? -1 : swatch));
             return true;
         }
         int startX = (this.width - this.imageWidth) / 2;

@@ -156,7 +156,8 @@ public class ClientHandler {
                 return -1;
             }
             if (index == 0 && StackData.has(stack) && StackData.get(stack).contains("Color", Tag.TAG_INT)) {
-                return StackData.get(stack).getInt("Color");
+                // Colours are saved as RGB; vanilla item rendering reads alpha, so 0 alpha is invisible.
+                return 0xFF000000 | StackData.get(stack).getInt("Color");
             }
             if (index == 0 && stack.getItem() instanceof IAttachment) {
                 ItemStack renderingWeapon = GunRenderingHandler.get().getRenderingWeapon();
@@ -166,7 +167,7 @@ public class ClientHandler {
             }
             if (index == 2) // Reticle colour
             {
-                return PropertyHelper.getReticleColor(stack);
+                return 0xFF000000 | PropertyHelper.getReticleColor(stack);
             }
             return -1;
         };
