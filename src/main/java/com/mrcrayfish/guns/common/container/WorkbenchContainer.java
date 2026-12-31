@@ -21,7 +21,7 @@ public class WorkbenchContainer extends AbstractContainerMenu
 
     public WorkbenchContainer(int windowId, Container playerInventory, WorkbenchBlockEntity workbench)
     {
-        super(ModContainers.WORKBENCH.get(), windowId);
+        super(ModContainers.WORKBENCH, windowId);
         this.workbench = workbench;
         this.pos = workbench.getBlockPos();
 

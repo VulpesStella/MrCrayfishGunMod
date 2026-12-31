@@ -1,10 +1,11 @@
 package com.mrcrayfish.guns.entity;
 
-import com.mrcrayfish.guns.Config;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.particles.ParticleTypes;
-import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientGamePacketListener;
 import net.minecraft.sounds.SoundEvent;
@@ -25,8 +26,9 @@ import net.minecraft.world.phys.Vec3;
 /**
  * Author: MrCrayfish
  */
-public abstract class ThrowableItemEntity extends ThrowableProjectile implements ISpawnDataEntity
+public abstract class ThrowableItemEntity extends ThrowableProjectile implements ISpawnData
 {
+
     private ItemStack item = ItemStack.EMPTY;
     private boolean shouldBounce;
     private float gravityVelocity = 0.03F;
@@ -70,10 +72,13 @@ public abstract class ThrowableItemEntity extends ThrowableProjectile implements
     }
 
     @Override
-    protected float getGravity()
+    protected double getDefaultGravity()
     {
         return this.gravityVelocity;
     }
+
+    @Override
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {}
 
     public void setMaxLife(int maxLife)
     {
@@ -91,7 +96,7 @@ public abstract class ThrowableItemEntity extends ThrowableProjectile implements
             return;
         }
 
-        if (Config.COMMON.gameplay.projectileSlowDownInFluids.get() && this.isInWater()) { // TODO(T08): Forge checked any fluid
+        if (com.mrcrayfish.guns.Config.get().gameplay.projectileSlowDownInFluids && (this.isInWater() || this.isInLava())) {
             Vec3 delta = this.getDeltaMovement();
             double dx = delta.x;
             double dy = delta.y;
@@ -110,6 +115,30 @@ public abstract class ThrowableItemEntity extends ThrowableProjectile implements
     public void onDeath() {}
 
     @Override
+    public void addAdditionalSaveData(CompoundTag tag)
+    {
+        super.addAdditionalSaveData(tag);
+        if(!this.item.isEmpty())
+            tag.put("GrenadeItem", this.item.save(this.registryAccess()));
+        tag.putBoolean("ShouldBounce", this.shouldBounce);
+        tag.putFloat("GravityVelocity", this.gravityVelocity);
+        // tickCount restarts at 0 on load, so store what is left of the fuse
+        tag.putInt("MaxLife", this.maxLife - this.tickCount);
+    }
+
+    @Override
+    public void readAdditionalSaveData(CompoundTag tag)
+    {
+        super.readAdditionalSaveData(tag);
+        if(!tag.contains("MaxLife"))
+            return;
+        this.item = ItemStack.parseOptional(this.registryAccess(), tag.getCompound("GrenadeItem"));
+        this.shouldBounce = tag.getBoolean("ShouldBounce");
+        this.gravityVelocity = tag.getFloat("GravityVelocity");
+        this.maxLife = tag.getInt("MaxLife");
+    }
+
+    @Override
     protected void onHit(HitResult result)
     {
         switch(result.getType())
@@ -120,7 +149,7 @@ public abstract class ThrowableItemEntity extends ThrowableProjectile implements
                 {
                     BlockPos resultPos = blockResult.getBlockPos();
                     BlockState state = this.level().getBlockState(resultPos);
-                    SoundEvent event = state.getBlock().getSoundType(state).getStepSound();
+                    SoundEvent event = state.getSoundType().getStepSound();
                     double speed = this.getDeltaMovement().length();
                     if(speed > 0.1)
                     {
@@ -186,24 +215,19 @@ public abstract class ThrowableItemEntity extends ThrowableProjectile implements
     }
 
     @Override
-    public void writeSpawnData(FriendlyByteBuf buffer)
+    public void writeSpawnData(RegistryFriendlyByteBuf buffer)
     {
         buffer.writeBoolean(this.shouldBounce);
         buffer.writeFloat(this.gravityVelocity);
-        buffer.writeItem(this.item);
+        ItemStack.OPTIONAL_STREAM_CODEC.encode(buffer, this.item);
     }
 
     @Override
-    public void readSpawnData(FriendlyByteBuf buffer)
+    public void readSpawnData(RegistryFriendlyByteBuf buffer)
     {
         this.shouldBounce = buffer.readBoolean();
         this.gravityVelocity = buffer.readFloat();
-        this.item = buffer.readItem();
+        this.item = ItemStack.OPTIONAL_STREAM_CODEC.decode(buffer);
     }
 
-    @Override
-    public Packet<ClientGamePacketListener> getAddEntityPacket()
-    {
-        return super.getAddEntityPacket();
-    }
 }

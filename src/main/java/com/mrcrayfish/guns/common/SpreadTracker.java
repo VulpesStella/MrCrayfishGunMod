@@ -1,10 +1,7 @@
 package com.mrcrayfish.guns.common;
 
-import com.mrcrayfish.guns.Config;
-import com.mrcrayfish.guns.Reference;
 import com.mrcrayfish.guns.init.ModSyncedDataKeys;
 import com.mrcrayfish.guns.item.GunItem;
-import net.minecraft.server.level.ServerPlayer;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.minecraft.world.entity.player.Player;
 import org.apache.commons.lang3.mutable.MutableInt;
@@ -20,6 +17,7 @@ import java.util.WeakHashMap;
  */
 public class SpreadTracker
 {
+
     private static final Map<Player, SpreadTracker> TRACKER_MAP = new WeakHashMap<>();
 
     private final Map<GunItem, Pair<MutableLong, MutableInt>> SPREAD_TRACKER_MAP = new HashMap<>();
@@ -32,14 +30,14 @@ public class SpreadTracker
         {
             MutableInt spreadCount = entry.getRight();
             long deltaTime = System.currentTimeMillis() - lastFire.getValue();
-            if(deltaTime < Config.COMMON.projectileSpread.spreadThreshold.get())
+            if(deltaTime < com.mrcrayfish.guns.Config.get().projectileSpread.spreadThreshold)
             {
-                if(spreadCount.getValue() < Config.COMMON.projectileSpread.maxCount.get())
+                if(spreadCount.getValue() < com.mrcrayfish.guns.Config.get().projectileSpread.maxCount)
                 {
                     spreadCount.increment();
 
                     /* Increases the spread count quicker if the player is not aiming down sight */
-                    if(spreadCount.getValue() < Config.COMMON.projectileSpread.maxCount.get() && !ModSyncedDataKeys.AIMING.getValue(player))
+                    if(spreadCount.getValue() < com.mrcrayfish.guns.Config.get().projectileSpread.maxCount && !ModSyncedDataKeys.AIMING.getValue(player))
                     {
                         spreadCount.increment();
                     }
@@ -58,7 +56,7 @@ public class SpreadTracker
         Pair<MutableLong, MutableInt> entry = SPREAD_TRACKER_MAP.get(item);
         if(entry != null)
         {
-            return (float) entry.getRight().getValue() / (float) Config.COMMON.projectileSpread.maxCount.get();
+            return (float) entry.getRight().getValue() / (float) com.mrcrayfish.guns.Config.get().projectileSpread.maxCount;
         }
         return 0F;
     }
@@ -70,9 +68,6 @@ public class SpreadTracker
 
     public static void register()
     {
-        ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
-            ServerPlayer player = handler.player;
-            server.execute(() -> TRACKER_MAP.remove(player));
-        });
+        ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> server.execute(() -> TRACKER_MAP.remove(handler.player)));
     }
 }

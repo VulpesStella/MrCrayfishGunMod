@@ -1,12 +1,10 @@
 package com.mrcrayfish.guns.blockentity;
 
 import com.mrcrayfish.guns.blockentity.inventory.IStorageBlock;
-import net.fabricmc.fabric.api.screenhandler.v1.ExtendedScreenHandlerFactory;
-import net.minecraft.network.FriendlyByteBuf;
-import net.minecraft.server.level.ServerPlayer;
 import com.mrcrayfish.guns.common.container.WorkbenchContainer;
 import com.mrcrayfish.guns.init.ModTileEntities;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.HolderLookup;
 import net.minecraft.core.NonNullList;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
@@ -18,18 +16,18 @@ import net.minecraft.world.item.DyeItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.state.BlockState;
 
-import javax.annotation.Nullable;
+import org.jetbrains.annotations.Nullable;
 
 /**
  * Author: MrCrayfish
  */
-public class WorkbenchBlockEntity extends SyncedBlockEntity implements IStorageBlock, ExtendedScreenHandlerFactory
+public class WorkbenchBlockEntity extends SyncedBlockEntity implements IStorageBlock, net.fabricmc.fabric.api.screenhandler.v1.ExtendedScreenHandlerFactory<BlockPos>
 {
     private NonNullList<ItemStack> inventory = NonNullList.withSize(1, ItemStack.EMPTY);
 
     public WorkbenchBlockEntity(BlockPos pos, BlockState state)
     {
-        super(ModTileEntities.WORKBENCH.get(), pos, state);
+        super(ModTileEntities.WORKBENCH, pos, state);
     }
 
     @Override
@@ -39,16 +37,17 @@ public class WorkbenchBlockEntity extends SyncedBlockEntity implements IStorageB
     }
 
     @Override
-    protected void saveAdditional(CompoundTag tag)
+    protected void saveAdditional(CompoundTag tag, HolderLookup.Provider provider)
     {
-        ContainerHelper.saveAllItems(tag, this.inventory);
+        super.saveAdditional(tag, provider);
+        ContainerHelper.saveAllItems(tag, this.inventory, provider);
     }
 
     @Override
-    public void load(CompoundTag tag)
+    protected void loadAdditional(CompoundTag tag, HolderLookup.Provider provider)
     {
-        super.load(tag);
-        ContainerHelper.loadAllItems(tag, this.inventory);
+        super.loadAdditional(tag, provider);
+        ContainerHelper.loadAllItems(tag, this.inventory, provider);
     }
 
     @Override
@@ -64,12 +63,6 @@ public class WorkbenchBlockEntity extends SyncedBlockEntity implements IStorageB
     }
 
     @Override
-    public void writeScreenOpeningData(ServerPlayer serverPlayer, FriendlyByteBuf buf)
-    {
-        buf.writeBlockPos(this.worldPosition);
-    }
-
-    @Override
     public Component getDisplayName()
     {
         return Component.translatable("container.cgm.workbench");
@@ -80,5 +73,11 @@ public class WorkbenchBlockEntity extends SyncedBlockEntity implements IStorageB
     public AbstractContainerMenu createMenu(int windowId, Inventory playerInventory, Player playerEntity)
     {
         return new WorkbenchContainer(windowId, playerInventory, this);
+    }
+
+    @Override
+    public BlockPos getScreenOpeningData(net.minecraft.server.level.ServerPlayer player)
+    {
+        return this.worldPosition;
     }
 }

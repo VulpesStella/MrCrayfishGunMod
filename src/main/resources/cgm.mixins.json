@@ -1,30 +1,16 @@
 {
   "required": true,
   "package": "com.mrcrayfish.guns.mixin",
-  "compatibilityLevel": "JAVA_17",
-  "minVersion": "0.8",
+  "compatibilityLevel": "JAVA_21",
   "mixins": [
     "common.EndPortalBlockMixin",
     "common.LayeredCauldronBlockMixin",
     "common.LivingEntityMixin",
     "common.MilkBucketItemMixin",
-    "common.EnchantmentHelperMixin",
-    "common.EnchantmentMixin",
-    "common.MobTargetMixin",
-    "common.SittingPhaseMixin"
-  ],
-  "client": [
-    "client.GameRendererMixin",
-    "client.ItemInHandLayerMixin",
-    "client.LevelRendererMixin",
-    "client.MinecraftMixin",
-    "client.MouseHandlerMixin",
-    "client.SoundEngineMixin",
-    "client.GuiMixin",
-    "client.ItemInHandRendererMixin",
-    "client.PlayerRendererMixin",
-    "client.CameraMixin",
-    "client.PlayerModelMixin"
+    "common.MobMixin",
+    "common.ServerEntityMixin",
+    "common.SittingPhaseMixin",
+    "common.TargetBlockInvoker"
   ],
   "injectors": {
     "defaultRequire": 1

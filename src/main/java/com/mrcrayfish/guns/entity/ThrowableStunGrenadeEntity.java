@@ -1,8 +1,6 @@
 package com.mrcrayfish.guns.entity;
 
 import com.mrcrayfish.framework.api.network.LevelLocation;
-import com.mrcrayfish.guns.Config;
-import com.mrcrayfish.guns.Config.EffectCriteria;
 import com.mrcrayfish.guns.init.ModEffects;
 import com.mrcrayfish.guns.init.ModEntities;
 import com.mrcrayfish.guns.init.ModItems;
@@ -22,6 +20,7 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.Level;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
@@ -29,36 +28,40 @@ import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.Shapes;
 
-import javax.annotation.Nullable;
+import org.jetbrains.annotations.Nullable;
 
 public class ThrowableStunGrenadeEntity extends ThrowableGrenadeEntity {
+    // TODO(config): defaults of the reference Config (stunGrenades.*)
+    private record EffectCriteria(double radius, int durationMax, int durationMin, double angleEffect, double angleAttenuationMax) {}
+    private static final EffectCriteria BLIND = new EffectCriteria(15, 220, 10, 170, 0.75);
+    private static final EffectCriteria DEAFEN = new EffectCriteria(15, 280, 100, 360, 0.75);
+
     public ThrowableStunGrenadeEntity(EntityType<? extends ThrowableGrenadeEntity> entityType, Level world) {
         super(entityType, world);
     }
 
     public ThrowableStunGrenadeEntity(EntityType<? extends ThrowableGrenadeEntity> entityType, Level world, LivingEntity player) {
         super(entityType, world, player);
-        this.setItem(new ItemStack(ModItems.STUN_GRENADE.get()));
+        this.setItem(new ItemStack(ModItems.STUN_GRENADE));
     }
 
     public ThrowableStunGrenadeEntity(Level world, LivingEntity player, int maxCookTime) {
-        super(ModEntities.THROWABLE_STUN_GRENADE.get(), world, player);
-        this.setItem(new ItemStack(ModItems.STUN_GRENADE.get()));
+        super(ModEntities.THROWABLE_STUN_GRENADE, world, player);
+        this.setItem(new ItemStack(ModItems.STUN_GRENADE));
         this.setMaxLife(maxCookTime);
     }
 
-
     @Override
     public void onDeath() {
-        double y = this.getY() + this.getType().getDimensions().height * 0.5;
-        this.level().playSound(null, this.getX(), y, this.getZ(), ModSounds.ENTITY_STUN_GRENADE_EXPLOSION.get(), SoundSource.BLOCKS, 4, (1 + (level().random.nextFloat() - level().random.nextFloat()) * 0.2F) * 0.7F);
+        double y = this.getY() + this.getType().getDimensions().height() * 0.5;
+        this.level().playSound(null, this.getX(), y, this.getZ(), ModSounds.ENTITY_STUN_GRENADE_EXPLOSION, SoundSource.BLOCKS, 4, (1 + (level().random.nextFloat() - level().random.nextFloat()) * 0.2F) * 0.7F);
         if (this.level().isClientSide) {
             return;
         }
-        PacketHandler.getPlayChannel().sendToNearbyPlayers(() -> LevelLocation.create(this.level(), this.getX(), y, this.getZ(), 64), new S2CMessageStunGrenade(this.getX(), y, this.getZ()));
+        PacketHandler.getPlayChannel().sendToNearbyPlayers(() -> LevelLocation.create((ServerLevel) this.level(), this.getX(), y, this.getZ(), 64), new S2CMessageStunGrenade(this.getX(), y, this.getZ()));
 
         // Calculate bounds of area where potentially effected players my be
-        double diameter = Math.max(Config.COMMON.stunGrenades.deafen.criteria.radius.get(), Config.COMMON.stunGrenades.blind.criteria.radius.get()) * 2 + 1;
+        double diameter = Math.max(DEAFEN.radius(), BLIND.radius()) * 2 + 1;
         int minX = Mth.floor(this.getX() - diameter);
         int maxX = Mth.floor(this.getX() + diameter);
         int minY = Mth.floor(y - diameter);
@@ -71,9 +74,6 @@ public class ThrowableStunGrenadeEntity extends ThrowableGrenadeEntity {
         Vec3 eyes, directionGrenade;
         double distance;
         for (LivingEntity entity : this.level().getEntitiesOfClass(LivingEntity.class, new AABB(minX, minY, minZ, maxX, maxY, maxZ))) {
-            if (entity.ignoreExplosion())
-                continue;
-
             eyes = entity.getEyePosition(1.0F);
             directionGrenade = grenade.subtract(eyes);
             distance = directionGrenade.length();
@@ -82,25 +82,25 @@ public class ThrowableStunGrenadeEntity extends ThrowableGrenadeEntity {
             double angle = Math.toDegrees(Math.acos(entity.getViewVector(1.0F).dot(directionGrenade.normalize())));
 
             // Apply effects as determined by their criteria
-            if (this.calculateAndApplyEffect(ModEffects.DEAFENED.get(), Config.COMMON.stunGrenades.deafen.criteria, entity, grenade, eyes, distance, angle) && Config.COMMON.stunGrenades.deafen.panicMobs.get()) {
+            if (this.calculateAndApplyEffect(ModEffects.DEAFENED, DEAFEN, entity, grenade, eyes, distance, angle)) {
                 entity.setLastHurtByMob(entity);
             }
-            if (this.calculateAndApplyEffect(ModEffects.BLINDED.get(), Config.COMMON.stunGrenades.blind.criteria, entity, grenade, eyes, distance, angle) && Config.COMMON.stunGrenades.blind.blindMobs.get() && entity instanceof Mob) {
+            if (this.calculateAndApplyEffect(ModEffects.BLINDED, BLIND, entity, grenade, eyes, distance, angle) && entity instanceof Mob) {
                 ((Mob) entity).setTarget(null);
             }
         }
     }
 
-    private boolean calculateAndApplyEffect(MobEffect effect, EffectCriteria criteria, LivingEntity entity, Vec3 grenade, Vec3 eyes, double distance, double angle) {
-        double angleMax = criteria.angleEffect.get() * 0.5;
-        if (distance <= criteria.radius.get() && angleMax > 0 && angle <= angleMax) {
+    private boolean calculateAndApplyEffect(net.minecraft.core.Holder<MobEffect> effect, EffectCriteria criteria, LivingEntity entity, Vec3 grenade, Vec3 eyes, double distance, double angle) {
+        double angleMax = criteria.angleEffect() * 0.5;
+        if (distance <= criteria.radius() && angleMax > 0 && angle <= angleMax) {
             // Verify that light can pass through all blocks obstructing the entity's line of sight to the grenade
-            if (effect != ModEffects.BLINDED.get() || !Config.COMMON.stunGrenades.blind.criteria.raytraceOpaqueBlocks.get() || rayTraceOpaqueBlocks(this.level(), eyes, grenade, false, false, false) == null) {
+            if (effect != ModEffects.BLINDED || rayTraceOpaqueBlocks(this.level(), eyes, grenade, false, false, false) == null) {
                 // Duration attenuated by distance
-                int durationBlinded = (int) Math.round(criteria.durationMax.get() - (criteria.durationMax.get() - criteria.durationMin.get()) * (distance / criteria.radius.get()));
+                int durationBlinded = (int) Math.round(criteria.durationMax() - (criteria.durationMax() - criteria.durationMin()) * (distance / criteria.radius()));
 
                 // Duration further attenuated by angle
-                durationBlinded *= 1 - (angle * (1 - criteria.angleAttenuationMax.get())) / angleMax;
+                durationBlinded *= 1 - (angle * (1 - criteria.angleAttenuationMax())) / angleMax;
 
                 entity.addEffect(new MobEffectInstance(effect, durationBlinded, 0, false, false));
 

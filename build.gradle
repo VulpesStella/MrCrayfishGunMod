@@ -1,158 +1,59 @@
 plugins {
-    id 'fabric-loom' version '1.11.8'
-    id 'maven-publish'
+    id 'fabric-loom' version '1.7.4'
 }
 
-base {
-    archivesName = archive_base_name
-}
+version = project.mod_version
+group = project.maven_group
 
-version = "${mod_version}+Fabric+${minecraft_version}"
-group = "com.mrcrayfish.cgm.fabric"
+base { archivesName = project.archives_base_name }
 
-java {
-    sourceCompatibility = JavaVersion.VERSION_17
-    targetCompatibility = JavaVersion.VERSION_17
-    withSourcesJar()
-}
+repositories {}
 
-sourceSets.main.resources {
-    srcDir 'src/generated/resources'
-    exclude '.cache/**'
-}
-
-// T11 isolation (plan.md): Controllable/compat/jei adapters are excluded from the
-// core compile until their Fabric 1.20.1 counterparts are verified in T11.
-def excludeT11Compat = { org.gradle.api.file.SourceDirectorySet it ->
-    it.exclude 'com/mrcrayfish/guns/mixin/common/simpleplanes/**'
-    it.exclude 'com/mrcrayfish/guns/compat/SimplePlanesHelper.java'
-    it.exclude 'com/mrcrayfish/guns/client/handler/ControllerHandler.java'
-    it.exclude 'com/mrcrayfish/guns/client/GunButtonBindings.java'
-}
-excludeT11Compat(sourceSets.main.java)
-
-repositories {
-    maven {
-        name = 'Fabric'
-        url = 'https://maven.fabricmc.net/'
+loom {
+    splitEnvironmentSourceSets()
+    mods {
+        cgm {
+            sourceSet sourceSets.main
+            sourceSet sourceSets.client
+        }
     }
-    mavenCentral()
-    flatDir {
-        dirs 'libs'
-    }
+}
+
+// Split source sets leave Minecraft out of the test classpath: give tests the server side only
+sourceSets.test {
+    compileClasspath += sourceSets.main.compileClasspath
+    runtimeClasspath += sourceSets.main.runtimeClasspath
 }
 
 dependencies {
-    minecraft "com.mojang:minecraft:${minecraft_version}"
+    minecraft "com.mojang:minecraft:${project.minecraft_version}"
     mappings loom.officialMojangMappings()
-    modImplementation "net.fabricmc:fabric-loader:${loader_version}"
-    modImplementation "net.fabricmc.fabric-api:fabric-api:${fabric_version}"
-
-    // javax.annotation (@Nullable etc.), previously provided transitively by Forge
-    compileOnly "com.google.code.findbugs:jsr305:3.0.2"
-
-    // Third-party jars without a reachable Maven from the build network.
-    // Run fetch-libs.cmd (core) / fetch-compat-libs.cmd (core + red-line targets)
-    // to download and SHA-256 verify them. Exact filenames only, never a glob.
-    modImplementation "framework:framework:${framework_version}"
-    modImplementation "forgeconfigapiport:forgeconfigapiport:${forge_config_api_port_version}"
-
-    // Red-line compatibility targets: compile-only. They must never become a hard
-    // dependency of CGM and must never be packaged into the release jar; each is
-    // guarded at runtime by a FabricGunMod.*Loaded flag.
-    modCompileOnly files(
-            'libs/backpacked-fabric-1.20.1-3.0.9-signed.jar',
-            'libs/travelersbackpack-fabric-1.20.1-9.1.52.jar',
-            'libs/sophisticatedbackpacks-1.20.1-3.23.4.5.110.jar',
-            'libs/sophisticatedcore-1.20.1-1.2.7.15.166.jar',
-            'libs/jei-15.20.0.134.jar',
-            'libs/cmdcam-2.1.3.jar'
-    )
-
-    // Sophisticated Core ships its porting_lib modules as jar-in-jar. Loom does not
-    // put a dependency mod's nested jars on the compile classpath, but CGM's
-    // Sophisticated adapter references InventoryHandler, whose supertypes live in
-    // porting_lib transfer and porting_lib core. Compile-only again; production gets
-    // them from Core's own JIJ, so they must not be listed as separate combo mods.
-    modCompileOnly files(
-            'libs/nested-transfer/transfer-2.3.2+1.20.1.jar',
-            'libs/nested-dev/porting_lib_core-2.3.2+1.20.1.jar'
-    )
-
-    // Cardinal Components ships its submodules as jar-in-jar too. Traveler's Backpack's
-    // ComponentUtils implements Cardinal's EntityComponentInitializer, so the adapter needs
-    // that supertype at compile time. Extracted by scripts/extract-nested-dev.ps1.
-    modCompileOnly files(
-            'libs/nested-dev/cardinal-components-base-5.2.3.jar',
-            'libs/nested-dev/cardinal-components-entity-5.2.3.jar'
-    )
-
-    // Framework nests these as JIJ; Loom dev does not load nested jars of
-    // dependency mods, so provide them on the runtime classpath ourselves.
-    modRuntimeOnly files(
-            'libs/nested/core-3.6.6.jar',
-            'libs/nested/toml-3.6.6.jar',
-            'libs/nested/javassist-3.29.2-GA.jar',
-            'libs/nested/reflections-0.10.2.jar'
-    )
-
+    modImplementation "net.fabricmc:fabric-loader:${project.loader_version}"
+    modImplementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_version}"
+    modImplementation files("libs/framework-fabric-1.21.1-0.13.11.jar")
+    // Loom does not unpack jar-in-jar for file dependencies; without these the dev launch fails
+    runtimeOnly zipTree("libs/framework-fabric-1.21.1-0.13.11.jar").matching { include "META-INF/jars/*.jar" }
+    testImplementation "net.fabricmc:fabric-loader-junit:${project.loader_version}"
 }
 
-loom {
-    mixin {
-        // Remap injection selectors in the release jar, not only @Mixin class values.
-        useLegacyMixinAp = false
-    }
-    accessWidenerPath = file('src/main/resources/cgm.accesswidener')
-    runs {
-        client {
-            runDir "run/fabric-1.20.1/client-a"
-        }
-        clientB {
-            inherit client
-            name "Client B"
-            runDir "run/fabric-1.20.1/client-b"
-        }
-        server {
-            runDir "run/fabric-1.20.1/server"
-        }
-        datagen {
-            inherit server
-            name "Data Generation"
-            runDir "run/fabric-1.20.1/data"
-            vmArg "-Dfabric-api.datagen"
-            vmArg "-Dfabric-api.datagen.output-dir=${file("src/generated/resources")}"
-            vmArg "-Dfabric-api.datagen.modid=${mod_id}"
-        }
+processResources {
+    inputs.property 'version', project.version
+    filesMatching('fabric.mod.json') {
+        expand 'version': project.version
     }
 }
 
 tasks.withType(JavaCompile).configureEach {
-    options.encoding = 'UTF-8'
-    options.release = 17
+    it.options.release = 21
 }
 
-processResources {
-    inputs.property "version", project.version
-    filesMatching("fabric.mod.json") {
-        expand "version": project.version
-    }
+java {
+    withSourcesJar()
+    sourceCompatibility = JavaVersion.VERSION_21
+    targetCompatibility = JavaVersion.VERSION_21
 }
 
-jar {
-    from("LICENSE-new.txt") {
-        rename { "${it}_${base.archivesName.get()}" }
-    }
+test {
+    useJUnitPlatform()
+    systemProperty 'fabric.side', 'server'
 }
-
-publishing {
-    publications {
-        mavenJava(MavenPublication) {
-            artifactId = "${mod_id}-${minecraft_version}"
-            version = mod_version
-            from components.java
-        }
-    }
-}
-
-apply from: 'gradle/production-run.gradle'

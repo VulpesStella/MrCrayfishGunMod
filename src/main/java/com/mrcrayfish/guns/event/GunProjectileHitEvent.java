@@ -1,86 +1,29 @@
 package com.mrcrayfish.guns.event;
 
 import com.mrcrayfish.guns.entity.ProjectileEntity;
+import net.fabricmc.fabric.api.event.Event;
+import net.fabricmc.fabric.api.event.EventFactory;
 import net.minecraft.world.phys.HitResult;
 
-import java.util.List;
-import java.util.concurrent.CopyOnWriteArrayList;
-
 /**
- * Fabric port: simple static callback event replacing the Forge EventBus event.
- *
- * <p>Fired when a projectile hits a block or entity. Canceling prevents the
- * projectile's default hit handling (contract preserved from Forge).</p>
- *
- * @author Ocelot
+ * Fired on the server when a projectile hits (or misses) something. Return false to cancel the hit.
  */
 public final class GunProjectileHitEvent
 {
-    @FunctionalInterface
-    public interface Listener
-    {
-        void accept(GunProjectileHitEvent event);
-    }
-
-    private static final List<Listener> LISTENERS = new CopyOnWriteArrayList<>();
-
-    public static void register(Listener listener)
-    {
-        LISTENERS.add(listener);
-    }
-
-    /**
-     * Fires the event to all listeners.
-     *
-     * @return true if the hit handling was canceled
-     */
-    public static boolean fire(HitResult result, ProjectileEntity projectile)
-    {
-        GunProjectileHitEvent event = new GunProjectileHitEvent(result, projectile);
-        for (Listener listener : LISTENERS)
+    public static final Event<Hit> EVENT = EventFactory.createArrayBacked(Hit.class, listeners -> (result, projectile) -> {
+        for(Hit listener : listeners)
         {
-            listener.accept(event);
-            if (event.isCanceled())
-            {
-                return true;
-            }
+            if(!listener.allowHit(result, projectile))
+                return false;
         }
-        return event.isCanceled();
-    }
+        return true;
+    });
 
-    private final HitResult result;
-    private final ProjectileEntity projectile;
-    private boolean canceled;
+    private GunProjectileHitEvent() {}
 
-    private GunProjectileHitEvent(HitResult result, ProjectileEntity projectile)
+    @FunctionalInterface
+    public interface Hit
     {
-        this.result = result;
-        this.projectile = projectile;
-    }
-
-    /**
-     * @return The result of the entity's ray trace
-     */
-    public HitResult getRayTrace()
-    {
-        return this.result;
-    }
-
-    /**
-     * @return The projectile that hit
-     */
-    public ProjectileEntity getProjectile()
-    {
-        return this.projectile;
-    }
-
-    public boolean isCanceled()
-    {
-        return this.canceled;
-    }
-
-    public void setCanceled(boolean canceled)
-    {
-        this.canceled = canceled;
+        boolean allowHit(HitResult result, ProjectileEntity projectile);
     }
 }

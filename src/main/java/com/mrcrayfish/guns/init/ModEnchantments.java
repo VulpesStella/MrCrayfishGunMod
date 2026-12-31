@@ -1,40 +1,25 @@
 package com.mrcrayfish.guns.init;
 
 import com.mrcrayfish.guns.Reference;
-import com.mrcrayfish.guns.enchantment.AcceleratorEnchantment;
-import com.mrcrayfish.guns.enchantment.CollateralEnchantment;
-import com.mrcrayfish.guns.enchantment.FireStarterEnchantment;
-import com.mrcrayfish.guns.enchantment.LightweightEnchantment;
-import com.mrcrayfish.guns.enchantment.OverCapacityEnchantment;
-import com.mrcrayfish.guns.enchantment.PuncturingEnchantment;
-import com.mrcrayfish.guns.enchantment.QuickHandsEnchantment;
-import com.mrcrayfish.guns.enchantment.ReclaimedEnchantment;
-import com.mrcrayfish.guns.enchantment.TriggerFingerEnchantment;
-import com.mrcrayfish.guns.util.RegistryObject;
-import net.minecraft.core.Registry;
-import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.enchantment.Enchantment;
 
-import java.util.function.Supplier;
-
-/**
- * Author: MrCrayfish
- */
-public class ModEnchantments
+public final class ModEnchantments
 {
-    public static final RegistryObject<Enchantment> QUICK_HANDS = register("quick_hands", QuickHandsEnchantment::new);
-    public static final RegistryObject<Enchantment> TRIGGER_FINGER = register("trigger_finger", TriggerFingerEnchantment::new);
-    public static final RegistryObject<Enchantment> LIGHTWEIGHT = register("lightweight", LightweightEnchantment::new);
-    public static final RegistryObject<Enchantment> COLLATERAL = register("collateral", CollateralEnchantment::new);
-    public static final RegistryObject<Enchantment> OVER_CAPACITY = register("over_capacity", OverCapacityEnchantment::new);
-    public static final RegistryObject<Enchantment> RECLAIMED = register("reclaimed", ReclaimedEnchantment::new);
-    public static final RegistryObject<Enchantment> ACCELERATOR = register("accelerator", AcceleratorEnchantment::new);
-    public static final RegistryObject<Enchantment> PUNCTURING = register("puncturing", PuncturingEnchantment::new);
-    public static final RegistryObject<Enchantment> FIRE_STARTER = register("fire_starter", FireStarterEnchantment::new);
+    public static final ResourceKey<Enchantment> QUICK_HANDS = key("quick_hands");
+    public static final ResourceKey<Enchantment> TRIGGER_FINGER = key("trigger_finger");
+    public static final ResourceKey<Enchantment> LIGHTWEIGHT = key("lightweight");
+    public static final ResourceKey<Enchantment> COLLATERAL = key("collateral");
+    public static final ResourceKey<Enchantment> OVER_CAPACITY = key("over_capacity");
+    public static final ResourceKey<Enchantment> RECLAIMED = key("reclaimed");
+    public static final ResourceKey<Enchantment> ACCELERATOR = key("accelerator");
+    public static final ResourceKey<Enchantment> PUNCTURING = key("puncturing");
+    public static final ResourceKey<Enchantment> FIRE_STARTER = key("fire_starter");
 
-    private static <T extends Enchantment> RegistryObject<T> register(String id, Supplier<T> supplier)
+    private static ResourceKey<Enchantment> key(String name)
     {
-        return RegistryObject.of(Registry.register(BuiltInRegistries.ENCHANTMENT, new ResourceLocation(Reference.MOD_ID, id), supplier.get()));
+        return ResourceKey.create(Registries.ENCHANTMENT, ResourceLocation.fromNamespaceAndPath(Reference.MOD_ID, name));
     }
 }

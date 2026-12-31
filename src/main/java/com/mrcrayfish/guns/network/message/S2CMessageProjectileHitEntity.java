@@ -1,17 +1,18 @@
 package com.mrcrayfish.guns.network.message;
 
 import com.mrcrayfish.framework.api.network.MessageContext;
-import com.mrcrayfish.framework.api.network.message.PlayMessage;
 import com.mrcrayfish.guns.client.network.ClientPlayHandler;
-import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.codec.StreamCodec;
 
 import java.util.function.Supplier;
 
 /**
  * Author: MrCrayfish
  */
-public class S2CMessageProjectileHitEntity extends PlayMessage<S2CMessageProjectileHitEntity>
+public class S2CMessageProjectileHitEntity
 {
+    public static final StreamCodec<RegistryFriendlyByteBuf, S2CMessageProjectileHitEntity> STREAM_CODEC = StreamCodec.of((buffer, message) -> encode(message, buffer), S2CMessageProjectileHitEntity::decode);
     private double x;
     private double y;
     private double z;
@@ -28,9 +29,7 @@ public class S2CMessageProjectileHitEntity extends PlayMessage<S2CMessageProject
         this.type = type;
         this.player = player;
     }
-
-    @Override
-    public void encode(S2CMessageProjectileHitEntity message, FriendlyByteBuf buffer)
+    public static void encode(S2CMessageProjectileHitEntity message, RegistryFriendlyByteBuf buffer)
     {
         buffer.writeDouble(message.x);
         buffer.writeDouble(message.y);
@@ -38,9 +37,7 @@ public class S2CMessageProjectileHitEntity extends PlayMessage<S2CMessageProject
         buffer.writeByte(message.type);
         buffer.writeBoolean(message.player);
     }
-
-    @Override
-    public S2CMessageProjectileHitEntity decode(FriendlyByteBuf buffer)
+    public static S2CMessageProjectileHitEntity decode(RegistryFriendlyByteBuf buffer)
     {
         double x = buffer.readDouble();
         double y = buffer.readDouble();
@@ -49,9 +46,7 @@ public class S2CMessageProjectileHitEntity extends PlayMessage<S2CMessageProject
         boolean player = buffer.readBoolean();
         return new S2CMessageProjectileHitEntity(x, y, z, type, player);
     }
-
-    @Override
-    public void handle(S2CMessageProjectileHitEntity message, MessageContext context)
+    public static void handle(S2CMessageProjectileHitEntity message, MessageContext context)
     {
         context.execute(() -> ClientPlayHandler.handleProjectileHitEntity(message));
         context.setHandled(true);

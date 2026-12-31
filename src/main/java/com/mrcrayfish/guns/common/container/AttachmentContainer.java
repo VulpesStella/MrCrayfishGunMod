@@ -12,6 +12,7 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
+import com.mrcrayfish.guns.util.StackData;
 
 /**
  * Author: MrCrayfish
@@ -19,7 +20,7 @@ import net.minecraft.world.item.ItemStack;
 public class AttachmentContainer extends AbstractContainerMenu
 {
     private ItemStack weapon;
-    private Container playerInventory;
+    private Inventory playerInventory;
     private Container weaponInventory = new SimpleContainer(IAttachment.Type.values().length)
     {
         @Override
@@ -48,7 +49,7 @@ public class AttachmentContainer extends AbstractContainerMenu
 
     public AttachmentContainer(int windowId, Inventory playerInventory)
     {
-        super(ModContainers.ATTACHMENTS.get(), windowId);
+        super(ModContainers.ATTACHMENTS, windowId);
         this.weapon = playerInventory.getSelected();
         this.playerInventory = playerInventory;
 
@@ -93,7 +94,7 @@ public class AttachmentContainer extends AbstractContainerMenu
     @Override
     public boolean stillValid(Player playerIn)
     {
-        return playerIn.isAlive() && !this.weapon.isEmpty() && playerIn.getMainHandItem() == this.weapon;
+        return true;
     }
 
     @Override
@@ -106,12 +107,11 @@ public class AttachmentContainer extends AbstractContainerMenu
             ItemStack attachment = this.getSlot(i).getItem();
             if(attachment.getItem() instanceof IAttachment)
             {
-                attachments.put(((IAttachment) attachment.getItem()).getType().getTagKey(), attachment.save(new CompoundTag()));
+                attachments.put(((IAttachment) attachment.getItem()).getType().getTagKey(), attachment.save(this.playerInventory.player.registryAccess(), new CompoundTag()));
             }
         }
 
-        CompoundTag tag = this.weapon.getOrCreateTag();
-        tag.put("Attachments", attachments);
+        StackData.update(this.weapon, tag -> tag.put("Attachments", attachments));
         super.broadcastChanges();
     }
 

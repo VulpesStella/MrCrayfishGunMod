@@ -17,6 +17,8 @@ import java.util.Map;
  */
 public class ProjectileManager
 {
+    private static final IProjectileFactory DEFAULT_FACTORY = (world, entity, weapon, item, modifiedGun) -> new ProjectileEntity(ModEntities.PROJECTILE, world, entity, weapon, item, modifiedGun);
+
     private static ProjectileManager instance = null;
 
     public static ProjectileManager getInstance()
@@ -28,7 +30,6 @@ public class ProjectileManager
         return instance;
     }
 
-    private final IProjectileFactory DEFAULT_FACTORY = (worldIn, entity, weapon, item, modifiedGun) -> new ProjectileEntity(ModEntities.PROJECTILE.get(), worldIn, entity, weapon, item, modifiedGun);
     private final Map<ResourceLocation, IProjectileFactory> projectileFactoryMap = new HashMap<>();
 
     /**

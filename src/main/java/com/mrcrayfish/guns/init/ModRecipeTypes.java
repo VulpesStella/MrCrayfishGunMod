@@ -1,26 +1,22 @@
 package com.mrcrayfish.guns.init;
 
+import com.mrcrayfish.guns.Reference;
+import net.minecraft.core.Registry;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.ResourceLocation;
 import com.mrcrayfish.guns.crafting.WorkbenchRecipe;
-import com.mrcrayfish.guns.util.RegistryObject;
-import net.minecraft.world.item.crafting.Recipe;
 import net.minecraft.world.item.crafting.RecipeType;
 
-/**
- * Author: MrCrayfish
- */
 public class ModRecipeTypes
 {
-    public static final RegistryObject<RecipeType<WorkbenchRecipe>> WORKBENCH = create("workbench");
-
-    private static <T extends Recipe<?>> RegistryObject<RecipeType<T>> create(String name)
+    public static final RecipeType<WorkbenchRecipe> WORKBENCH = Registry.register(BuiltInRegistries.RECIPE_TYPE, ResourceLocation.fromNamespaceAndPath(Reference.MOD_ID, "workbench"), new RecipeType<WorkbenchRecipe>()
     {
-        return RegistryObject.of(new RecipeType<>()
+        @Override
+        public String toString()
         {
-            @Override
-            public String toString()
-            {
-                return name;
-            }
-        });
-    }
+            return "cgm:workbench";
+        }
+    });
+
+    public static void register() {}
 }

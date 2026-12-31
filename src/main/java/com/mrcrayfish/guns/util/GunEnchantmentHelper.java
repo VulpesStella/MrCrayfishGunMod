@@ -7,10 +7,8 @@ import net.minecraft.core.particles.ParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.util.Mth;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.item.enchantment.Enchantment;
-import net.minecraft.world.item.enchantment.EnchantmentHelper;
-
-import java.util.Map;
 
 /**
  * Author: MrCrayfish
@@ -19,12 +17,11 @@ public class GunEnchantmentHelper
 {
     public static ParticleOptions getParticle(ItemStack weapon)
     {
-        Map<Enchantment, Integer> enchantments = EnchantmentHelper.getEnchantments(weapon);
-        if(enchantments.containsKey(ModEnchantments.FIRE_STARTER.get()))
+        if(getLevel(weapon, ModEnchantments.FIRE_STARTER) > 0)
         {
             return ParticleTypes.LAVA;
         }
-        else if(enchantments.containsKey(ModEnchantments.PUNCTURING.get()))
+        else if(getLevel(weapon, ModEnchantments.PUNCTURING) > 0)
         {
             return ParticleTypes.ENCHANTED_HIT;
         }
@@ -34,7 +31,7 @@ public class GunEnchantmentHelper
     public static int getReloadInterval(ItemStack weapon)
     {
         int interval = 10;
-        int level = EnchantmentHelper.getItemEnchantmentLevel(ModEnchantments.QUICK_HANDS.get(), weapon);
+        int level = getLevel(weapon, ModEnchantments.QUICK_HANDS);
         if(level > 0)
         {
             interval -= 3 * level;
@@ -45,7 +42,7 @@ public class GunEnchantmentHelper
     public static int getRate(ItemStack weapon, Gun modifiedGun)
     {
         int rate = modifiedGun.getGeneral().getRate();
-        int level = EnchantmentHelper.getItemEnchantmentLevel(ModEnchantments.TRIGGER_FINGER.get(), weapon);
+        int level = getLevel(weapon, ModEnchantments.TRIGGER_FINGER);
         if(level > 0)
         {
             float newRate = rate * (0.25F * level);
@@ -56,14 +53,14 @@ public class GunEnchantmentHelper
 
     public static double getAimDownSightSpeed(ItemStack weapon)
     {
-        int level = EnchantmentHelper.getItemEnchantmentLevel(ModEnchantments.LIGHTWEIGHT.get(), weapon);
+        int level = getLevel(weapon, ModEnchantments.LIGHTWEIGHT);
         return level > 0 ? 1.5 : 1.0;
     }
 
     public static int getAmmoCapacity(ItemStack weapon, Gun modifiedGun)
     {
         int capacity = modifiedGun.getGeneral().getMaxAmmo();
-        int level = EnchantmentHelper.getItemEnchantmentLevel(ModEnchantments.OVER_CAPACITY.get(), weapon);
+        int level = getLevel(weapon, ModEnchantments.OVER_CAPACITY);
         if(level > 0)
         {
             capacity += Math.max(level, (capacity / 2) * level);
@@ -73,7 +70,7 @@ public class GunEnchantmentHelper
 
     public static double getProjectileSpeedModifier(ItemStack weapon)
     {
-        int level = EnchantmentHelper.getItemEnchantmentLevel(ModEnchantments.ACCELERATOR.get(), weapon);
+        int level = getLevel(weapon, ModEnchantments.ACCELERATOR);
         if(level > 0)
         {
             return 1.0 + 0.5 * level;
@@ -83,7 +80,7 @@ public class GunEnchantmentHelper
 
     public static float getAcceleratorDamage(ItemStack weapon, float damage)
     {
-        int level = EnchantmentHelper.getItemEnchantmentLevel(ModEnchantments.ACCELERATOR.get(), weapon);
+        int level = getLevel(weapon, ModEnchantments.ACCELERATOR);
         if(level > 0)
         {
             return damage + damage * (0.1F * level);
@@ -93,7 +90,16 @@ public class GunEnchantmentHelper
 
     public static float getPuncturingChance(ItemStack weapon)
     {
-        int level = EnchantmentHelper.getItemEnchantmentLevel(ModEnchantments.PUNCTURING.get(), weapon);
+        int level = getLevel(weapon, ModEnchantments.PUNCTURING);
         return level * 0.05F;
+    }
+
+    public static int getLevel(ItemStack stack, ResourceKey<Enchantment> key)
+    {
+        return stack.getEnchantments().entrySet().stream()
+                .filter(entry -> entry.getKey().is(key))
+                .mapToInt(entry -> entry.getIntValue())
+                .findFirst()
+                .orElse(0);
     }
 }

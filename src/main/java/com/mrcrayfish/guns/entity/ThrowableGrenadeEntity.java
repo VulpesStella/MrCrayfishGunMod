@@ -1,6 +1,5 @@
 package com.mrcrayfish.guns.entity;
 
-import com.mrcrayfish.guns.Config;
 import com.mrcrayfish.guns.init.ModEntities;
 import com.mrcrayfish.guns.init.ModItems;
 import net.minecraft.core.particles.ParticleTypes;
@@ -27,22 +26,17 @@ public class ThrowableGrenadeEntity extends ThrowableItemEntity
         super(entityType, world, entity);
         this.setShouldBounce(true);
         this.setGravityVelocity(0.05F);
-        this.setItem(new ItemStack(ModItems.GRENADE.get()));
+        this.setItem(new ItemStack(ModItems.GRENADE));
         this.setMaxLife(20 * 3);
     }
 
     public ThrowableGrenadeEntity(Level world, LivingEntity entity, int timeLeft)
     {
-        super(ModEntities.THROWABLE_GRENADE.get(), world, entity);
+        super(ModEntities.THROWABLE_GRENADE, world, entity);
         this.setShouldBounce(true);
         this.setGravityVelocity(0.05F);
-        this.setItem(new ItemStack(ModItems.GRENADE.get()));
+        this.setItem(new ItemStack(ModItems.GRENADE));
         this.setMaxLife(timeLeft);
-    }
-
-    @Override
-    protected void defineSynchedData()
-    {
     }
 
     @Override
@@ -64,6 +58,6 @@ public class ThrowableGrenadeEntity extends ThrowableItemEntity
     @Override
     public void onDeath()
     {
-        GrenadeEntity.createExplosion(this, Config.COMMON.grenades.explosionRadius.get().floatValue(), Config.COMMON.grenades.enableBlockRemoval.get());
+        GrenadeEntity.createExplosion(this, (float) com.mrcrayfish.guns.Config.get().grenades.explosionRadius, false);
     }
 }

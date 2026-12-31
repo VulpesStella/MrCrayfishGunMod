@@ -1,19 +1,20 @@
 package com.mrcrayfish.guns.network.message;
 
 import com.mrcrayfish.framework.api.network.MessageContext;
-import com.mrcrayfish.framework.api.network.message.PlayMessage;
 import com.mrcrayfish.guns.client.network.ClientPlayHandler;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.codec.StreamCodec;
 
 import java.util.function.Supplier;
 
 /**
  * Author: MrCrayfish
  */
-public class S2CMessageProjectileHitBlock extends PlayMessage<S2CMessageProjectileHitBlock>
+public class S2CMessageProjectileHitBlock
 {
+    public static final StreamCodec<RegistryFriendlyByteBuf, S2CMessageProjectileHitBlock> STREAM_CODEC = StreamCodec.of((buffer, message) -> encode(message, buffer), S2CMessageProjectileHitBlock::decode);
     private double x;
     private double y;
     private double z;
@@ -30,9 +31,7 @@ public class S2CMessageProjectileHitBlock extends PlayMessage<S2CMessageProjecti
         this.pos = pos;
         this.face = face;
     }
-
-    @Override
-    public void encode(S2CMessageProjectileHitBlock message, FriendlyByteBuf buffer)
+    public static void encode(S2CMessageProjectileHitBlock message, RegistryFriendlyByteBuf buffer)
     {
         buffer.writeDouble(message.x);
         buffer.writeDouble(message.y);
@@ -40,9 +39,7 @@ public class S2CMessageProjectileHitBlock extends PlayMessage<S2CMessageProjecti
         buffer.writeBlockPos(message.pos);
         buffer.writeEnum(message.face);
     }
-
-    @Override
-    public S2CMessageProjectileHitBlock decode(FriendlyByteBuf buffer)
+    public static S2CMessageProjectileHitBlock decode(RegistryFriendlyByteBuf buffer)
     {
         double x = buffer.readDouble();
         double y = buffer.readDouble();
@@ -51,9 +48,7 @@ public class S2CMessageProjectileHitBlock extends PlayMessage<S2CMessageProjecti
         Direction face = buffer.readEnum(Direction.class);
         return new S2CMessageProjectileHitBlock(x, y, z, pos, face);
     }
-
-    @Override
-    public void handle(S2CMessageProjectileHitBlock message, MessageContext context)
+    public static void handle(S2CMessageProjectileHitBlock message, MessageContext context)
     {
         context.execute(() -> ClientPlayHandler.handleProjectileHitBlock(message));
         context.setHandled(true);

@@ -1,11 +1,11 @@
 package com.mrcrayfish.guns.item.attachment.impl;
 
-import com.mrcrayfish.guns.Reference;
 import com.mrcrayfish.guns.interfaces.IGunModifier;
 import com.mrcrayfish.guns.item.attachment.IAttachment;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.component.ItemAttributeModifiers;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -43,8 +43,8 @@ public abstract class Attachment
         return this.perks;
     }
 
-    /* Determines the perks of attachments and caches them (invoked client-side via ItemTooltipCallback) */
-    public static void addInformation(ItemStack stack, List<Component> tooltip)
+    /* Determines the perks of attachments and caches them */
+    public static void addPerkTooltip(ItemStack stack, List<Component> tooltip)
     {
         if(stack.getItem() instanceof IAttachment<?>)
         {
@@ -111,11 +111,11 @@ public abstract class Attachment
             }
             if(additionalDamage > 0.0F)
             {
-                addPerk(positivePerks, true, "perk.cgm.additional_damage.positive", ItemStack.ATTRIBUTE_MODIFIER_FORMAT.format(additionalDamage / 2.0));
+                addPerk(positivePerks, true, "perk.cgm.additional_damage.positive", ItemAttributeModifiers.ATTRIBUTE_MODIFIER_FORMAT.format(additionalDamage / 2.0));
             }
             else if(additionalDamage < 0.0F)
             {
-                addPerk(negativePerks, false, "perk.cgm.additional_damage.negative", ItemStack.ATTRIBUTE_MODIFIER_FORMAT.format(additionalDamage / 2.0));
+                addPerk(negativePerks, false, "perk.cgm.additional_damage.negative", ItemAttributeModifiers.ATTRIBUTE_MODIFIER_FORMAT.format(additionalDamage / 2.0));
             }
 
             /* Test for modified damage */

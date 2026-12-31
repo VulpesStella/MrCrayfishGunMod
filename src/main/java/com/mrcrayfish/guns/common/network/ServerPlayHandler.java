@@ -1,24 +1,19 @@
 package com.mrcrayfish.guns.common.network;
 
+import com.mrcrayfish.guns.util.StackData;
+
 import com.mrcrayfish.framework.api.network.LevelLocation;
-import com.mrcrayfish.guns.Config;
-import com.mrcrayfish.guns.FabricGunMod;
-import com.mrcrayfish.guns.blockentity.WorkbenchBlockEntity;
+import com.mrcrayfish.guns.CgmFabric;
 import com.mrcrayfish.guns.common.Gun;
 import com.mrcrayfish.guns.common.ProjectileManager;
 import com.mrcrayfish.guns.common.ShootTracker;
 import com.mrcrayfish.guns.common.SpreadTracker;
-import com.mrcrayfish.guns.common.container.AttachmentContainer;
-import com.mrcrayfish.guns.common.container.WorkbenchContainer;
-import com.mrcrayfish.guns.crafting.WorkbenchRecipe;
-import com.mrcrayfish.guns.crafting.WorkbenchRecipes;
 import com.mrcrayfish.guns.entity.ProjectileEntity;
 import com.mrcrayfish.guns.event.GunFireEvent;
 import com.mrcrayfish.guns.init.ModEnchantments;
 import com.mrcrayfish.guns.init.ModSyncedDataKeys;
 import com.mrcrayfish.guns.interfaces.IProjectileFactory;
 import com.mrcrayfish.guns.item.GunItem;
-import com.mrcrayfish.guns.item.IColored;
 import com.mrcrayfish.guns.network.PacketHandler;
 import com.mrcrayfish.guns.network.message.C2SMessageShoot;
 import com.mrcrayfish.guns.network.message.S2CMessageBulletTrail;
@@ -29,25 +24,21 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleOptions;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
-import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.stats.Stats;
 import net.minecraft.util.Mth;
-import net.minecraft.world.Containers;
 import net.minecraft.world.InteractionHand;
-import net.minecraft.world.SimpleMenuProvider;
-import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.NeutralMob;
 import net.minecraft.world.entity.item.ItemEntity;
-import net.minecraft.world.item.DyeItem;
+import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import net.minecraft.world.item.enchantment.EnchantmentHelper;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.gameevent.GameEvent;
 import net.minecraft.world.phys.AABB;
@@ -60,7 +51,21 @@ import java.util.function.Predicate;
  */
 public class ServerPlayHandler
 {
-    private static final Predicate<LivingEntity> HOSTILE_ENTITIES = entity -> entity.getSoundSource() == SoundSource.HOSTILE && !(entity instanceof NeutralMob) && !Config.COMMON.aggroMobs.exemptEntities.get().contains(EntityType.getKey(entity.getType()).toString());
+
+    private static final Predicate<LivingEntity> HOSTILE_ENTITIES = entity -> entity.getSoundSource() == SoundSource.HOSTILE && !(entity instanceof NeutralMob);
+
+    public static boolean hasValidSlot(ServerPlayer player)
+    {
+        return Inventory.isHotbarSlot(player.getInventory().selected);
+    }
+
+    /**
+     * The shoot packet carries no slot, so the slot is the one the server has selected for the player.
+     */
+    public static boolean isValidShot(int slot, float yaw, float pitch)
+    {
+        return Inventory.isHotbarSlot(slot) && Float.isFinite(yaw) && Float.isFinite(pitch);
+    }
 
     /**
      * Fires the weapon the player is currently holding.
@@ -70,9 +75,10 @@ public class ServerPlayHandler
      */
     public static void handleShoot(C2SMessageShoot message, ServerPlayer player)
     {
-        if(!Float.isFinite(message.getRotationYaw()) || !Float.isFinite(message.getRotationPitch()))
-            return;
         if(player.isSpectator())
+            return;
+
+        if(!isValidShot(player.getInventory().selected, message.getRotationYaw(), message.getRotationPitch()))
             return;
 
         if(player.getUseItem().getItem() == Items.SHIELD)
@@ -85,7 +91,9 @@ public class ServerPlayHandler
             Gun modifiedGun = item.getModifiedGun(heldItem);
             if(modifiedGun != null)
             {
-                if(GunFireEvent.firePre(player, heldItem))
+                IProjectileFactory factory = ProjectileManager.getInstance().getFactory(modifiedGun.getProjectile().getItem());
+
+                if(!GunFireEvent.PRE.invoker().allowFire(player, heldItem))
                     return;
 
                 /* Updates the yaw and pitch with the clients current yaw and pitch */
@@ -93,9 +101,9 @@ public class ServerPlayHandler
                 player.setXRot(Mth.clamp(message.getRotationPitch(), -90F, 90F));
 
                 ShootTracker tracker = ShootTracker.getShootTracker(player);
-                if(tracker.hasCooldown(item) && tracker.getRemaining(item) > Config.SERVER.cooldownThreshold.get())
+                if(tracker.hasCooldown(item) && tracker.getRemaining(item) > com.mrcrayfish.guns.Config.get().gameplay.cooldownThreshold)
                 {
-                    FabricGunMod.LOGGER.warn(player.getName().getContents() + "(" + player.getUUID() + ") tried to fire before cooldown finished or server is lagging? Remaining milliseconds: " + tracker.getRemaining(item));
+                    CgmFabric.LOGGER.warn(player.getName().getString() + "(" + player.getUUID() + ") tried to fire before cooldown finished or server is lagging? Remaining milliseconds: " + tracker.getRemaining(item));
                     return;
                 }
                 tracker.putCooldown(heldItem, item, modifiedGun);
@@ -115,7 +123,6 @@ public class ServerPlayHandler
                 ProjectileEntity[] spawnedProjectiles = new ProjectileEntity[count];
                 for(int i = 0; i < count; i++)
                 {
-                    IProjectileFactory factory = ProjectileManager.getInstance().getFactory(projectileProps.getItem());
                     ProjectileEntity projectileEntity = factory.create(world, player, heldItem, item, modifiedGun);
                     projectileEntity.setWeapon(heldItem);
                     projectileEntity.setAdditionalDamage(Gun.getAdditionalDamage(heldItem));
@@ -128,19 +135,19 @@ public class ServerPlayHandler
                     double spawnX = player.getX();
                     double spawnY = player.getY() + 1.0;
                     double spawnZ = player.getZ();
-                    double radius = Config.COMMON.network.projectileTrackingRange.get();
+                    double radius = com.mrcrayfish.guns.Config.get().gameplay.projectileTrackingRange;
                     ParticleOptions data = GunEnchantmentHelper.getParticle(heldItem);
                     S2CMessageBulletTrail messageBulletTrail = new S2CMessageBulletTrail(spawnedProjectiles, projectileProps, player.getId(), data);
-                    PacketHandler.getPlayChannel().sendToNearbyPlayers(() -> LevelLocation.create(player.level(), spawnX, spawnY, spawnZ, radius), messageBulletTrail);
+                    PacketHandler.getPlayChannel().sendToNearbyPlayers(() -> LevelLocation.create((ServerLevel) player.level(), spawnX, spawnY, spawnZ, radius), messageBulletTrail);
                 }
 
                 player.level().gameEvent(GameEvent.PROJECTILE_SHOOT, player.position(), GameEvent.Context.of(player));
 
-                GunFireEvent.firePost(player, heldItem);
+                GunFireEvent.POST.invoker().onFire(player, heldItem);
 
-                if(Config.COMMON.aggroMobs.enabled.get())
+                if(com.mrcrayfish.guns.Config.get().aggroMobs.enabled)
                 {
-                    double radius = GunModifierHelper.getModifiedFireSoundRadius(heldItem, Config.COMMON.aggroMobs.unsilencedRange.get());
+                    double radius = GunModifierHelper.getModifiedFireSoundRadius(heldItem, com.mrcrayfish.guns.Config.get().aggroMobs.unsilencedRange);
                     double x = player.getX();
                     double y = player.getY() + 0.5;
                     double z = player.getZ();
@@ -154,7 +161,7 @@ public class ServerPlayHandler
                         dz = z - entity.getZ();
                         if(dx * dx + dy * dy + dz * dz <= radius)
                         {
-                            entity.setLastHurtByMob(Config.COMMON.aggroMobs.angerHostileMobs.get() ? player : entity);
+                            entity.setLastHurtByMob(com.mrcrayfish.guns.Config.get().aggroMobs.angerHostileMobs ? player : entity);
                         }
                     }
                 }
@@ -167,21 +174,21 @@ public class ServerPlayHandler
                     double posZ = player.getZ();
                     float volume = GunModifierHelper.getFireSoundVolume(heldItem);
                     float pitch = 0.9F + world.random.nextFloat() * 0.2F;
-                    double radius = GunModifierHelper.getModifiedFireSoundRadius(heldItem, Config.SERVER.gunShotMaxDistance.get());
+                    double radius = GunModifierHelper.getModifiedFireSoundRadius(heldItem, com.mrcrayfish.guns.Config.get().gameplay.gunShotMaxDistance);
                     boolean muzzle = modifiedGun.getDisplay().getFlash() != null;
                     S2CMessageGunSound messageSound = new S2CMessageGunSound(fireSound, SoundSource.PLAYERS, (float) posX, (float) posY, (float) posZ, volume, pitch, player.getId(), muzzle, false);
-                    PacketHandler.getPlayChannel().sendToNearbyPlayers(() -> LevelLocation.create(player.level(), posX, posY, posZ, radius), messageSound);
+                    PacketHandler.getPlayChannel().sendToNearbyPlayers(() -> LevelLocation.create((ServerLevel) player.level(), posX, posY, posZ, radius), messageSound);
                 }
 
                 if(!player.isCreative())
                 {
-                    CompoundTag tag = heldItem.getOrCreateTag();
-                    if(!tag.getBoolean("IgnoreAmmo"))
+                    CompoundTag tag = StackData.get(heldItem);
+                    if(tag == null || !tag.getBoolean("IgnoreAmmo"))
                     {
-                        int level = EnchantmentHelper.getItemEnchantmentLevel(ModEnchantments.RECLAIMED.get(), heldItem);
+                        int level = GunEnchantmentHelper.getLevel(heldItem, ModEnchantments.RECLAIMED);
                         if(level == 0 || player.level().random.nextInt(4 - Mth.clamp(level, 1, 2)) != 0)
                         {
-                            tag.putInt("AmmoCount", Math.max(0, tag.getInt("AmmoCount") - 1));
+                            StackData.update(heldItem, data -> data.putInt("AmmoCount", Math.max(0, data.getInt("AmmoCount") - 1)));
                         }
                     }
                 }
@@ -221,41 +228,32 @@ public class ServerPlayHandler
      * @param id     the id of an item which is registered as a valid workstation recipe
      * @param pos    the block position of the workstation the player is using
      */
+    public static boolean canCraft(boolean rightMenu, boolean samePos, boolean stillValid, boolean hasRecipe, boolean hasMaterials)
+    {
+        return rightMenu && samePos && stillValid && hasRecipe && hasMaterials;
+    }
+
+    /**
+     * Server side of the craft button.
+     */
     public static void handleCraft(ServerPlayer player, ResourceLocation id, BlockPos pos)
     {
-        Level world = player.level();
+        if(!(player.containerMenu instanceof com.mrcrayfish.guns.common.container.WorkbenchContainer workbench))
+            return;
+        Level level = player.level();
+        com.mrcrayfish.guns.crafting.WorkbenchRecipe recipe = com.mrcrayfish.guns.crafting.WorkbenchRecipes.getRecipeById(level, id);
+        if(!canCraft(true, workbench.getPos().equals(pos), workbench.stillValid(player), recipe != null, recipe != null && recipe.hasMaterials(player)))
+            return;
 
-        if(player.containerMenu instanceof WorkbenchContainer workbench)
+        recipe.consumeMaterials(player);
+        ItemStack result = recipe.getItem();
+        ItemStack dye = workbench.getWorkbench().getInventory().get(0);
+        if(dye.getItem() instanceof net.minecraft.world.item.DyeItem dyeItem && result.getItem() instanceof com.mrcrayfish.guns.item.IColored colored && colored.canColor(result))
         {
-            if(workbench.getPos().equals(pos) && workbench.stillValid(player))
-            {
-                WorkbenchRecipe recipe = WorkbenchRecipes.getRecipeById(world, id);
-                if(recipe == null || !recipe.hasMaterials(player))
-                    return;
-
-                recipe.consumeMaterials(player);
-
-                WorkbenchBlockEntity workbenchBlockEntity = workbench.getWorkbench();
-
-                /* Gets the color based on the dye */
-                ItemStack stack = recipe.getItem();
-                ItemStack dyeStack = workbenchBlockEntity.getInventory().get(0);
-                if(dyeStack.getItem() instanceof DyeItem)
-                {
-                    DyeItem dyeItem = (DyeItem) dyeStack.getItem();
-                    int color = dyeItem.getDyeColor().getTextColor();
-
-                    if(IColored.isDyeable(stack))
-                    {
-                        IColored colored = (IColored) stack.getItem();
-                        colored.setColor(stack, color);
-                        workbenchBlockEntity.getInventory().set(0, ItemStack.EMPTY);
-                    }
-                }
-
-                Containers.dropItemStack(world, pos.getX() + 0.5, pos.getY() + 1.125, pos.getZ() + 0.5, stack);
-            }
+            colored.setColor(result, dyeItem.getDyeColor().getTextureDiffuseColor() & 0xFFFFFF);
+            workbench.getWorkbench().removeItem(0, 1);
         }
+        level.addFreshEntity(new ItemEntity(level, pos.getX() + 0.5, pos.getY() + 1.125, pos.getZ() + 0.5, result));
     }
 
     /**
@@ -263,26 +261,29 @@ public class ServerPlayHandler
      */
     public static void handleUnload(ServerPlayer player)
     {
+        if(!hasValidSlot(player))
+            return;
+
         ItemStack stack = player.getMainHandItem();
         if(stack.getItem() instanceof GunItem)
         {
-            CompoundTag tag = stack.getTag();
+            CompoundTag tag = StackData.get(stack);
             if(tag != null && tag.contains("AmmoCount", Tag.TAG_INT))
             {
                 int count = tag.getInt("AmmoCount");
-                tag.putInt("AmmoCount", 0);
 
                 GunItem gunItem = (GunItem) stack.getItem();
                 Gun gun = gunItem.getModifiedGun(stack);
                 ResourceLocation id = gun.getProjectile().getItem();
 
                 Item item = BuiltInRegistries.ITEM.get(id);
-                if(item == null)
+                if(item == Items.AIR)
                 {
                     return;
                 }
+                StackData.update(stack, data -> data.putInt("AmmoCount", 0));
 
-                int maxStackSize = item.getMaxStackSize();
+                int maxStackSize = new ItemStack(item).getMaxStackSize();
                 int stacks = count / maxStackSize;
                 for(int i = 0; i < stacks; i++)
                 {
@@ -315,12 +316,56 @@ public class ServerPlayHandler
     /**
      * @param player
      */
+    /**
+     * Recolours the held weapon or one of its attachments from the attachments screen. A colour costs one matching dye
+     * (free in creative); removing it is free.
+     */
+    public static void handleDye(ServerPlayer player, int piece, int dye)
+    {
+        if(!(player.containerMenu instanceof com.mrcrayfish.guns.common.container.AttachmentContainer) || !hasValidSlot(player))
+            return;
+
+        if(piece < -1 || piece >= com.mrcrayfish.guns.item.attachment.IAttachment.Type.values().length)
+            return;
+
+        net.minecraft.world.inventory.Slot slot = piece == -1 ? null : player.containerMenu.getSlot(piece);
+        ItemStack stack = slot == null ? player.getMainHandItem() : slot.getItem().copy();
+        if(!(stack.getItem() instanceof com.mrcrayfish.guns.item.IColored colored) || !colored.canColor(stack))
+            return;
+
+        if(dye == -1)
+        {
+            colored.removeColor(stack);
+            if(slot != null)
+                slot.set(stack);
+            return;
+        }
+
+        if(dye < 0 || dye > 15)
+            return;
+
+        net.minecraft.world.item.DyeColor color = net.minecraft.world.item.DyeColor.byId(dye);
+        int value = color.getTextureDiffuseColor() & 0xFFFFFF;
+        if(colored.hasColor(stack) && (colored.getColor(stack) & 0xFFFFFF) == value)
+            return;
+
+        if(!player.isCreative())
+        {
+            net.minecraft.world.item.Item item = net.minecraft.world.item.DyeItem.byColor(color);
+            if(player.getInventory().clearOrCountMatchingItems(s -> s.is(item), 1, player.inventoryMenu.getCraftSlots()) == 0)
+                return;
+        }
+        colored.setColor(stack, value);
+        if(slot != null)
+            slot.set(stack);
+    }
+
     public static void handleAttachments(ServerPlayer player)
     {
         ItemStack heldItem = player.getMainHandItem();
-        if(heldItem.getItem() instanceof GunItem)
+        if(hasValidSlot(player) && heldItem.getItem() instanceof GunItem)
         {
-            player.openMenu(new SimpleMenuProvider((windowId, playerInventory, player1) -> new AttachmentContainer(windowId, playerInventory, heldItem), Component.translatable("container.cgm.attachments")));
+            player.openMenu(new net.minecraft.world.SimpleMenuProvider((windowId, inventory, p) -> new com.mrcrayfish.guns.common.container.AttachmentContainer(windowId, inventory, heldItem), net.minecraft.network.chat.Component.translatable("container.cgm.attachments")));
         }
     }
 }

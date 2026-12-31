@@ -4,33 +4,27 @@ import com.google.common.collect.ImmutableList;
 import com.google.common.collect.ImmutableMap;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
-import com.mrcrayfish.framework.api.data.login.ILoginData;
-import com.mrcrayfish.guns.FabricGunMod;
+import com.mrcrayfish.guns.CgmFabric;
 import com.mrcrayfish.guns.Reference;
 import com.mrcrayfish.guns.annotation.Validator;
-import com.mrcrayfish.guns.client.util.Easings;
 import com.mrcrayfish.guns.item.GunItem;
 import com.mrcrayfish.guns.network.PacketHandler;
 import com.mrcrayfish.guns.network.message.S2CMessageUpdateGuns;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
+import net.fabricmc.fabric.api.resource.IdentifiableResourceReloadListener;
+import net.fabricmc.fabric.api.resource.ResourceManagerHelper;
 import net.minecraft.Util;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.packs.PackType;
 import net.minecraft.server.packs.resources.ResourceManager;
 import net.minecraft.server.packs.resources.SimplePreparableReloadListener;
 import net.minecraft.util.GsonHelper;
 import net.minecraft.util.profiling.ProfilerFiller;
 import net.minecraft.world.item.Item;
-import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
-import net.fabricmc.fabric.api.resource.IdentifiableResourceReloadListener;
-import net.fabricmc.fabric.api.resource.ResourceManagerHelper;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.server.packs.PackType;
 
-import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.Executor;
-import org.apache.commons.lang3.Validate;
-
-import javax.annotation.Nullable;
+import org.jetbrains.annotations.Nullable;
 import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStreamReader;
@@ -43,19 +37,17 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import java.util.Optional;
 
 /**
  * Author: MrCrayfish
  */
-public class NetworkGunManager extends SimplePreparableReloadListener<Map<GunItem, Gun>>
+public class NetworkGunManager extends SimplePreparableReloadListener<Map<GunItem, Gun>> implements IdentifiableResourceReloadListener
 {
     private static final int FILE_TYPE_LENGTH_VALUE = ".json".length();
     private static final Gson GSON_INSTANCE = Util.make(() -> {
         GsonBuilder builder = new GsonBuilder();
         builder.registerTypeAdapter(ResourceLocation.class, JsonDeserializers.RESOURCE_LOCATION);
         builder.registerTypeAdapter(GripType.class, JsonDeserializers.GRIP_TYPE);
-        builder.registerTypeAdapter(Easings.class, JsonDeserializers.EASING);
         builder.excludeFieldsWithModifiers(Modifier.TRANSIENT);
         return builder.create();
     });
@@ -103,18 +95,18 @@ public class NetworkGunManager extends SimplePreparableReloadListener<Map<GunIte
                             }
                             else
                             {
-                                FabricGunMod.LOGGER.error("Couldn't load data file {} as it is missing or malformed. Using default gun data", resourceLocation);
+                                CgmFabric.LOGGER.error("Couldn't load data file {} as it is missing or malformed. Using default gun data", resourceLocation);
                                 map.putIfAbsent((GunItem) item, new Gun());
                             }
                         }
                         catch(InvalidObjectException e)
                         {
-                            FabricGunMod.LOGGER.error("Missing required properties for {}", resourceLocation);
+                            CgmFabric.LOGGER.error("Missing required properties for {}", resourceLocation);
                             e.printStackTrace();
                         }
                         catch(IOException e)
                         {
-                            FabricGunMod.LOGGER.error("Couldn't parse data file {}", resourceLocation);
+                            CgmFabric.LOGGER.error("Couldn't parse data file {}", resourceLocation);
                         }
                         catch(IllegalAccessException e)
                         {
@@ -136,6 +128,7 @@ public class NetworkGunManager extends SimplePreparableReloadListener<Map<GunIte
             item.setGun(new Supplier(gun));
         });
         this.registeredGuns = builder.build();
+        instance = this;
     }
 
     /**
@@ -225,37 +218,18 @@ public class NetworkGunManager extends SimplePreparableReloadListener<Map<GunIte
         return ImmutableList.copyOf(clientRegisteredGuns);
     }
 
-    /**
-     * Fabric port: registered once from FabricGunMod. A fresh NetworkGunManager is
-     * created per data reload (same as Forge AddReloadListenerEvent creating a new
-     * listener per reload). Fabric invokes SYNC_DATA_PACK_CONTENTS once per player;
-     * joined=false identifies reload synchronization, not initial login.
-     */
+    @Override
+    public ResourceLocation getFabricId()
+    {
+        return ResourceLocation.fromNamespaceAndPath(Reference.MOD_ID, "guns");
+    }
+
     public static void register()
     {
-        ServerLifecycleEvents.SERVER_STOPPED.register(server -> NetworkGunManager.instance = null);
-        ServerLifecycleEvents.SYNC_DATA_PACK_CONTENTS.register((player, joined) -> {
-            if(!joined)
-            {
-                PacketHandler.getPlayChannel().sendToPlayer(() -> player, new S2CMessageUpdateGuns());
-            }
-        });
-        ResourceManagerHelper.get(PackType.SERVER_DATA).registerReloadListener(new IdentifiableResourceReloadListener()
-        {
-            @Override
-            public ResourceLocation getFabricId()
-            {
-                return new ResourceLocation(Reference.MOD_ID, "network_gun_manager");
-            }
-
-            @Override
-            public CompletableFuture<Void> reload(PreparationBarrier preparationBarrier, ResourceManager resourceManager, ProfilerFiller prepareProfiler, ProfilerFiller applyProfiler, Executor prepareExecutor, Executor applyExecutor)
-            {
-                NetworkGunManager networkGunManager = new NetworkGunManager();
-                NetworkGunManager.instance = networkGunManager;
-                return networkGunManager.reload(preparationBarrier, resourceManager, prepareProfiler, applyProfiler, prepareExecutor, applyExecutor);
-            }
-        });
+        ResourceManagerHelper.get(PackType.SERVER_DATA).registerReloadListener(new NetworkGunManager());
+        // Fires for each player on join and for everyone after /reload
+        ServerLifecycleEvents.SYNC_DATA_PACK_CONTENTS.register((player, joined) -> PacketHandler.getPlayChannel().sendToPlayer(() -> player, new S2CMessageUpdateGuns()));
+        ServerLifecycleEvents.SERVER_STOPPED.register(server -> instance = null);
     }
 
     /**
@@ -290,21 +264,4 @@ public class NetworkGunManager extends SimplePreparableReloadListener<Map<GunIte
         }
     }
 
-    public static class LoginData implements ILoginData
-    {
-        @Override
-        public void writeData(FriendlyByteBuf buffer)
-        {
-            Validate.notNull(NetworkGunManager.get());
-            NetworkGunManager.get().writeRegisteredGuns(buffer);
-        }
-
-        @Override
-        public Optional<String> readData(FriendlyByteBuf buffer)
-        {
-            Map<ResourceLocation, Gun> registeredGuns = NetworkGunManager.readRegisteredGuns(buffer);
-            NetworkGunManager.updateRegisteredGuns(registeredGuns);
-            return Optional.empty();
-        }
-    }
 }

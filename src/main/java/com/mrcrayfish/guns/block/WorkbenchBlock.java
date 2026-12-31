@@ -2,6 +2,7 @@ package com.mrcrayfish.guns.block;
 
 import com.mrcrayfish.guns.blockentity.WorkbenchBlockEntity;
 import com.mrcrayfish.guns.util.VoxelShapeHelper;
+import com.mojang.serialization.MapCodec;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerPlayer;
@@ -19,7 +20,7 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
-import javax.annotation.Nullable;
+import org.jetbrains.annotations.Nullable;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -30,11 +31,18 @@ import java.util.Map;
  */
 public class WorkbenchBlock extends RotatedObjectBlock implements EntityBlock
 {
+    public static final MapCodec<WorkbenchBlock> CODEC = simpleCodec(WorkbenchBlock::new);
     private final Map<BlockState, VoxelShape> SHAPES = new HashMap<>();
 
     public WorkbenchBlock(Block.Properties properties)
     {
         super(properties);
+    }
+
+    @Override
+    protected MapCodec<? extends WorkbenchBlock> codec()
+    {
+        return CODEC;
     }
 
     private VoxelShape getShape(BlockState state)
@@ -66,14 +74,14 @@ public class WorkbenchBlock extends RotatedObjectBlock implements EntityBlock
     }
 
     @Override
-    public InteractionResult use(BlockState state, Level world, BlockPos pos, Player playerEntity, InteractionHand hand, BlockHitResult result)
+    protected InteractionResult useWithoutItem(BlockState state, Level world, BlockPos pos, Player playerEntity, BlockHitResult result)
     {
         if(!world.isClientSide())
         {
             BlockEntity tileEntity = world.getBlockEntity(pos);
-            if(tileEntity instanceof MenuProvider menuProvider)
+            if(tileEntity instanceof MenuProvider)
             {
-                playerEntity.openMenu(menuProvider);
+                playerEntity.openMenu((MenuProvider) tileEntity);
             }
         }
         return InteractionResult.SUCCESS;

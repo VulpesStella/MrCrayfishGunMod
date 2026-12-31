@@ -5,7 +5,7 @@ import net.minecraft.core.NonNullList;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.Level;
 
-import javax.annotation.Nullable;
+import org.jetbrains.annotations.Nullable;
 import java.util.stream.Collectors;
 
 /**
@@ -16,14 +16,14 @@ public class WorkbenchRecipes
     public static boolean isEmpty(Level world)
     {
         return world.getRecipeManager().getRecipes().stream()
-                .noneMatch(recipe -> recipe.getType() == ModRecipeTypes.WORKBENCH.get());
+                .noneMatch(recipe -> recipe.value().getType() == ModRecipeTypes.WORKBENCH);
     }
 
     public static NonNullList<WorkbenchRecipe> getAll(Level world)
     {
         return world.getRecipeManager().getRecipes().stream()
-                .filter(recipe -> recipe.getType() == ModRecipeTypes.WORKBENCH.get())
-                .map(recipe -> (WorkbenchRecipe) recipe)
+                .filter(recipe -> recipe.value().getType() == ModRecipeTypes.WORKBENCH)
+                .map(recipe -> ((WorkbenchRecipe) recipe.value()).setId(recipe.id()))
                 .collect(Collectors.toCollection(NonNullList::create));
     }
 
@@ -31,9 +31,9 @@ public class WorkbenchRecipes
     public static WorkbenchRecipe getRecipeById(Level world, ResourceLocation id)
     {
         return world.getRecipeManager().getRecipes().stream()
-                .filter(recipe -> recipe.getType() == ModRecipeTypes.WORKBENCH.get())
-                .map(recipe -> (WorkbenchRecipe) recipe)
-                .filter(recipe -> recipe.getId().equals(id))
+                .filter(recipe -> recipe.value().getType() == ModRecipeTypes.WORKBENCH)
+                .filter(recipe -> recipe.id().equals(id))
+                .map(recipe -> ((WorkbenchRecipe) recipe.value()).setId(recipe.id()))
                 .findFirst().orElse(null);
     }
 }
