@@ -316,6 +316,42 @@ public class ServerPlayHandler
     /**
      * @param player
      */
+    /**
+     * Recolours the held weapon from the attachments screen. A colour costs one matching dye
+     * (free in creative); removing it is free.
+     */
+    public static void handleDye(ServerPlayer player, int dye)
+    {
+        if(!(player.containerMenu instanceof com.mrcrayfish.guns.common.container.AttachmentContainer) || !hasValidSlot(player))
+            return;
+
+        ItemStack stack = player.getMainHandItem();
+        if(!(stack.getItem() instanceof com.mrcrayfish.guns.item.IColored colored) || !colored.canColor(stack))
+            return;
+
+        if(dye == -1)
+        {
+            colored.removeColor(stack);
+            return;
+        }
+
+        if(dye < 0 || dye > 15)
+            return;
+
+        net.minecraft.world.item.DyeColor color = net.minecraft.world.item.DyeColor.byId(dye);
+        int value = color.getTextureDiffuseColor() & 0xFFFFFF;
+        if(colored.hasColor(stack) && colored.getColor(stack) == value)
+            return;
+
+        if(!player.isCreative())
+        {
+            net.minecraft.world.item.Item item = net.minecraft.world.item.DyeItem.byColor(color);
+            if(player.getInventory().clearOrCountMatchingItems(s -> s.is(item), 1, player.inventoryMenu.getCraftSlots()) == 0)
+                return;
+        }
+        colored.setColor(stack, value);
+    }
+
     public static void handleAttachments(ServerPlayer player)
     {
         ItemStack heldItem = player.getMainHandItem();

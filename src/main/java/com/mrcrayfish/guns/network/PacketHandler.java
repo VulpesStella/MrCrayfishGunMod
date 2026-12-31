@@ -22,6 +22,7 @@ public class PacketHandler
                 .registerPlayMessage("craft", C2SMessageCraft.class, C2SMessageCraft.STREAM_CODEC, C2SMessageCraft::handle, PacketFlow.SERVERBOUND)
                 .registerPlayMessage("bullet_trail", S2CMessageBulletTrail.class, S2CMessageBulletTrail.STREAM_CODEC, S2CMessageBulletTrail::handle, PacketFlow.CLIENTBOUND)
                 .registerPlayMessage("attachments", C2SMessageAttachments.class, C2SMessageAttachments.STREAM_CODEC, C2SMessageAttachments::handle, PacketFlow.SERVERBOUND)
+                .registerPlayMessage("dye", C2SMessageDye.class, C2SMessageDye.STREAM_CODEC, C2SMessageDye::handle, PacketFlow.SERVERBOUND)
                 .registerPlayMessage("update_guns", S2CMessageUpdateGuns.class, S2CMessageUpdateGuns.STREAM_CODEC, S2CMessageUpdateGuns::handle, PacketFlow.CLIENTBOUND)
                 .registerPlayMessage("blood", S2CMessageBlood.class, S2CMessageBlood.STREAM_CODEC, S2CMessageBlood::handle, PacketFlow.CLIENTBOUND)
                 .registerPlayMessage("shooting", C2SMessageShooting.class, C2SMessageShooting.STREAM_CODEC, C2SMessageShooting::handle, PacketFlow.SERVERBOUND)

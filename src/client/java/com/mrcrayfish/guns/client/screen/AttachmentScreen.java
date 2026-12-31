@@ -75,6 +75,7 @@ public class AttachmentScreen extends AbstractContainerScreen<AttachmentContaine
         this.renderBackground(graphics, mouseX, mouseY, partialTicks);
         super.render(graphics, mouseX, mouseY, partialTicks);
         this.renderTooltip(graphics, mouseX, mouseY); //Render tool tips
+        this.renderSwatches(graphics, mouseX, mouseY);
 
         int startX = (this.width - this.imageWidth) / 2;
         int startY = (this.height - this.imageHeight) / 2;
@@ -91,6 +92,50 @@ public class AttachmentScreen extends AbstractContainerScreen<AttachmentContaine
                 }
             }
         }
+    }
+
+    /* Colour swatches to the right of the window: 16 dyes in two columns and a reset below them. */
+    private static final int SWATCH = 10;
+
+    private int swatchAt(double mouseX, double mouseY) {
+        int x = (int) Math.floor((mouseX - this.leftPos - this.imageWidth - 3) / (SWATCH + 1));
+        int y = (int) Math.floor((mouseY - this.topPos - 4) / (SWATCH + 1));
+        if (x < 0 || x > 1 || y < 0 || y > 8) return -1;
+        int index = y * 2 + x;
+        return index <= 16 ? index : -1;
+    }
+
+    private boolean hasDye(int id) {
+        net.minecraft.world.item.Item item = net.minecraft.world.item.DyeItem.byColor(net.minecraft.world.item.DyeColor.byId(id));
+        return this.minecraft.player.isCreative() || this.minecraft.player.getInventory().contains(new ItemStack(item));
+    }
+
+    private void renderSwatches(GuiGraphics graphics, int mouseX, int mouseY) {
+        for (int i = 0; i <= 16; i++) {
+            int x = this.leftPos + this.imageWidth + 3 + (i % 2) * (SWATCH + 1);
+            int y = this.topPos + 4 + (i / 2) * (SWATCH + 1);
+            graphics.fill(x, y, x + SWATCH, y + SWATCH, this.swatchAt(mouseX, mouseY) == i ? 0xFFFFFFFF : 0xFF000000);
+            if (i < 16) {
+                int color = net.minecraft.world.item.DyeColor.byId(i).getTextureDiffuseColor() & 0xFFFFFF;
+                graphics.fill(x + 1, y + 1, x + SWATCH - 1, y + SWATCH - 1, (this.hasDye(i) ? 0xFF000000 : 0x40000000) | color);
+            } else {
+                graphics.fill(x + 1, y + 1, x + SWATCH - 1, y + SWATCH - 1, 0xFF8B8B8B);
+                graphics.drawString(this.font, "x", x + 2, y, 0xFFFFFF, false);
+            }
+        }
+
+        int index = this.swatchAt(mouseX, mouseY);
+        if (index == -1) return;
+        List<Component> lines = new ArrayList<>();
+        if (index == 16) {
+            lines.add(Component.translatable("container.cgm.attachments.remove_color"));
+        } else {
+            lines.add(Component.translatable("color.minecraft." + net.minecraft.world.item.DyeColor.byId(index).getName()));
+            if (!this.hasDye(index)) {
+                lines.add(Component.translatable("container.cgm.attachments.needs_dye").withStyle(ChatFormatting.RED));
+            }
+        }
+        graphics.renderComponentTooltip(this.font, lines, mouseX, mouseY);
     }
 
     @Override
@@ -198,6 +243,11 @@ public class AttachmentScreen extends AbstractContainerScreen<AttachmentContaine
 
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
+        int swatch = this.swatchAt(mouseX, mouseY);
+        if (swatch != -1 && button == GLFW.GLFW_MOUSE_BUTTON_LEFT) {
+            com.mrcrayfish.guns.network.PacketHandler.getPlayChannel().sendToServer(new com.mrcrayfish.guns.network.message.C2SMessageDye(swatch == 16 ? -1 : swatch));
+            return true;
+        }
         int startX = (this.width - this.imageWidth) / 2;
         int startY = (this.height - this.imageHeight) / 2;
 
