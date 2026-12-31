@@ -2,42 +2,24 @@
   "schemaVersion": 1,
   "id": "cgm",
   "version": "${version}",
-  "name": "MrCrayfish's Gun Mod",
-  "description": "MrCrayfish's Gun Mod adds in simple and straight forward weapons into Minecraft. They can be configured with many different attachments to add extra stats to your weapon and coloured to your personal liking.",
-  "authors": [
-    "MrCrayfish"
-  ],
-  "contact": {
-    "homepage": "https://mrcrayfish.com/",
-    "sources": "https://github.com/MrCrayfish/MrCrayfishGunMod"
-  },
-  "license": "GPL-3.0",
-  "icon": "cgm_icon.png",
+  "name": "MrCrayfish's Gun Mod (Fabric port, WIP)",
+  "description": "Fabric port of MrCrayfish's Gun Mod.",
+  "authors": ["MrCrayfish", "VulpesStella", "FrostLeaf", "createmeow", "prcwak"],
+  "license": "GPL-3.0-only",
   "environment": "*",
   "entrypoints": {
-    "jei_mod_plugin": [
-      "com.mrcrayfish.guns.jei.GunModPlugin"
-    ],
-    "main": [
-      "com.mrcrayfish.guns.FabricGunMod"
-    ],
-    "client": [
-      "com.mrcrayfish.guns.client.FabricClientSetup"
-    ],
-    "fabric-datagen": [
-      "com.mrcrayfish.guns.datagen.FabricDatagenEntry"
-    ]
+    "main": ["com.mrcrayfish.guns.CgmFabric"],
+    "client": ["com.mrcrayfish.guns.CgmFabricClient"]
   },
-  "accessWidener": "cgm.accesswidener",
   "mixins": [
-    "cgm.mixins.json"
+    "cgm.mixins.json",
+    { "config": "cgm.client.mixins.json", "environment": "client" }
   ],
   "depends": {
-    "fabricloader": ">=0.16.14",
+    "fabricloader": ">=0.16.0",
+    "minecraft": "~1.21.1",
+    "java": ">=21",
     "fabric-api": "*",
-    "minecraft": "1.20.1",
-    "java": ">=17",
-    "framework": "0.8.0",
-    "forgeconfigapiport": "8.0.3"
+    "framework": ">=0.13.11"
   }
 }

@@ -1,11 +1,13 @@
 package com.mrcrayfish.guns.item;
 
+import net.fabricmc.fabric.api.item.v1.EnchantingContext;
 import com.mrcrayfish.guns.item.attachment.IScope;
 import com.mrcrayfish.guns.item.attachment.impl.Scope;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.item.enchantment.Enchantments;
+import net.minecraft.core.Holder;
 
 /**
  * A basic scope attachment item implementation with color support
@@ -43,6 +45,9 @@ public class ScopeItem extends AttachmentItem implements IScope, IColored
         return this.colored;
     }
 
-    // Fabric port: Forge canApplyAtEnchantingTable does not exist on vanilla Item;
-    // TODO(T08): binding-curse applicability moves into the enchantment hooks per plan.
+    @Override
+    public boolean canBeEnchantedWith(ItemStack stack, Holder<Enchantment> enchantment, EnchantingContext context)
+    {
+        return enchantment.is(Enchantments.BINDING_CURSE) || super.canBeEnchantedWith(stack, enchantment, context);
+    }
 }

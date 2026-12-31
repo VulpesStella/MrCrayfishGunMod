@@ -2,47 +2,30 @@ package com.mrcrayfish.guns.common;
 
 import com.google.common.base.Preconditions;
 import com.google.gson.JsonObject;
-import com.mrcrayfish.guns.FabricGunMod;
 import com.mrcrayfish.guns.Reference;
 import com.mrcrayfish.guns.annotation.Ignored;
 import com.mrcrayfish.guns.annotation.Optional;
-import com.mrcrayfish.guns.client.ClientHandler;
-import com.mrcrayfish.guns.compat.BackpackHelper;
-import com.mrcrayfish.guns.compat.L2BackpackHelper;
-import com.mrcrayfish.guns.compat.SophisticatedHelper;
-import com.mrcrayfish.guns.compat.TravelersBackpackHelper;
-import com.mrcrayfish.guns.debug.Debug;
-import com.mrcrayfish.guns.debug.IDebugWidget;
-import com.mrcrayfish.guns.debug.IEditorMenu;
-import com.mrcrayfish.guns.debug.client.screen.widget.DebugButton;
-import com.mrcrayfish.guns.debug.client.screen.widget.DebugSlider;
-import com.mrcrayfish.guns.debug.client.screen.widget.DebugToggle;
 import com.mrcrayfish.guns.item.ScopeItem;
 import com.mrcrayfish.guns.item.attachment.IAttachment;
 import com.mrcrayfish.guns.item.attachment.impl.Scope;
 import com.mrcrayfish.guns.util.GunJsonUtil;
 import com.mrcrayfish.guns.util.SuperBuilder;
-import net.minecraft.client.Minecraft;
+import com.mrcrayfish.guns.util.StackData;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
-import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
-import net.fabricmc.api.EnvType;
-import net.fabricmc.loader.api.FabricLoader;
+import com.mrcrayfish.guns.util.NbtSerializable;
 import net.minecraft.core.registries.BuiltInRegistries;
-import org.apache.commons.lang3.tuple.Pair;
 
-import javax.annotation.Nullable;
-import java.util.List;
+import org.jetbrains.annotations.Nullable;
 import java.util.Objects;
-import java.util.function.Supplier;
 
-public class Gun implements IEditorMenu
+public class Gun implements NbtSerializable<CompoundTag>
 {
     protected General general = new General();
     protected Projectile projectile = new Projectile();
@@ -75,33 +58,9 @@ public class Gun implements IEditorMenu
         return this.modules;
     }
 
-    @Override
-    public Component getEditorLabel()
-    {
-        return Component.literal("Gun");
-    }
+    // TODO(task4): IEditorMenu debug editor widgets (Gun, Modules, Zoom)
 
-    @Override
-    public void getEditorWidgets(List<Pair<Component, Supplier<IDebugWidget>>> widgets)
-    {
-if(FabricLoader.getInstance().getEnvironmentType() == EnvType.CLIENT)
-        {
-            ItemStack heldItem = Objects.requireNonNull(Minecraft.getInstance().player).getMainHandItem();
-            ItemStack scope = Gun.getScopeStack(heldItem);
-            if(scope.getItem() instanceof ScopeItem scopeItem)
-            {
-                widgets.add(Pair.of(scope.getItem().getName(scope), () -> new DebugButton(Component.literal("Edit"), btn -> {
-                    Minecraft.getInstance().setScreen(ClientHandler.createEditorScreen(Debug.getScope(scopeItem)));
-                })));
-            }
-
-            widgets.add(Pair.of(this.modules.getEditorLabel(), () -> new DebugButton(Component.literal(">"), btn -> {
-                Minecraft.getInstance().setScreen(ClientHandler.createEditorScreen(this.modules));
-            })));
-        }
-    }
-
-    public static class General
+    public static class General implements NbtSerializable<CompoundTag>
     {
         @Optional
         private boolean auto = false;
@@ -126,7 +85,8 @@ if(FabricLoader.getInstance().getEnvironmentType() == EnvType.CLIENT)
         @Optional
         private float spread;
 
-                public CompoundTag serializeNBT()
+        @Override
+        public CompoundTag serializeNBT()
         {
             CompoundTag tag = new CompoundTag();
             tag.putBoolean("Auto", this.auto);
@@ -144,7 +104,8 @@ if(FabricLoader.getInstance().getEnvironmentType() == EnvType.CLIENT)
             return tag;
         }
 
-                public void deserializeNBT(CompoundTag tag)
+        @Override
+        public void deserializeNBT(CompoundTag tag)
         {
             if(tag.contains("Auto", Tag.TAG_ANY_NUMERIC))
             {
@@ -342,9 +303,9 @@ if(FabricLoader.getInstance().getEnvironmentType() == EnvType.CLIENT)
         }
     }
 
-    public static class Projectile
+    public static class Projectile implements NbtSerializable<CompoundTag>
     {
-        private ResourceLocation item = new ResourceLocation(Reference.MOD_ID, "basic_ammo");
+        private ResourceLocation item = ResourceLocation.fromNamespaceAndPath(Reference.MOD_ID, "basic_ammo");
         @Optional
         private boolean visible;
         private float damage;
@@ -360,7 +321,8 @@ if(FabricLoader.getInstance().getEnvironmentType() == EnvType.CLIENT)
         @Optional
         private double trailLengthMultiplier = 1.0;
 
-                public CompoundTag serializeNBT()
+        @Override
+        public CompoundTag serializeNBT()
         {
             CompoundTag tag = new CompoundTag();
             tag.putString("Item", this.item.toString());
@@ -376,11 +338,12 @@ if(FabricLoader.getInstance().getEnvironmentType() == EnvType.CLIENT)
             return tag;
         }
 
-                public void deserializeNBT(CompoundTag tag)
+        @Override
+        public void deserializeNBT(CompoundTag tag)
         {
             if(tag.contains("Item", Tag.TAG_STRING))
             {
-                this.item = new ResourceLocation(tag.getString("Item"));
+                this.item = ResourceLocation.parse(tag.getString("Item"));
             }
             if(tag.contains("Visible", Tag.TAG_ANY_NUMERIC))
             {
@@ -538,7 +501,7 @@ if(FabricLoader.getInstance().getEnvironmentType() == EnvType.CLIENT)
         }
     }
 
-    public static class Sounds
+    public static class Sounds implements NbtSerializable<CompoundTag>
     {
         @Optional
         @Nullable
@@ -556,7 +519,8 @@ if(FabricLoader.getInstance().getEnvironmentType() == EnvType.CLIENT)
         @Nullable
         private ResourceLocation enchantedFire;
 
-                public CompoundTag serializeNBT()
+        @Override
+        public CompoundTag serializeNBT()
         {
             CompoundTag tag = new CompoundTag();
             if(this.fire != null)
@@ -582,7 +546,8 @@ if(FabricLoader.getInstance().getEnvironmentType() == EnvType.CLIENT)
             return tag;
         }
 
-                public void deserializeNBT(CompoundTag tag)
+        @Override
+        public void deserializeNBT(CompoundTag tag)
         {
             if(tag.contains("Fire", Tag.TAG_STRING))
             {
@@ -647,7 +612,7 @@ if(FabricLoader.getInstance().getEnvironmentType() == EnvType.CLIENT)
         private ResourceLocation createSound(CompoundTag tag, String key)
         {
             String sound = tag.getString(key);
-            return sound.isEmpty() ? null : new ResourceLocation(sound);
+            return sound.isEmpty() ? null : ResourceLocation.parse(sound);
         }
 
         /**
@@ -696,7 +661,7 @@ if(FabricLoader.getInstance().getEnvironmentType() == EnvType.CLIENT)
         }
     }
 
-    public static class Display
+    public static class Display implements NbtSerializable<CompoundTag>
     {
         @Optional
         @Nullable
@@ -712,14 +677,16 @@ if(FabricLoader.getInstance().getEnvironmentType() == EnvType.CLIENT)
         {
             private double size = 0.5;
 
-                        public CompoundTag serializeNBT()
+            @Override
+            public CompoundTag serializeNBT()
             {
                 CompoundTag tag = super.serializeNBT();
                 tag.putDouble("Size", this.size);
                 return tag;
             }
 
-                        public void deserializeNBT(CompoundTag tag)
+            @Override
+            public void deserializeNBT(CompoundTag tag)
             {
                 super.deserializeNBT(tag);
                 if(tag.contains("Size", Tag.TAG_ANY_NUMERIC))
@@ -759,7 +726,8 @@ if(FabricLoader.getInstance().getEnvironmentType() == EnvType.CLIENT)
             }
         }
 
-                public CompoundTag serializeNBT()
+        @Override
+        public CompoundTag serializeNBT()
         {
             CompoundTag tag = new CompoundTag();
             if(this.flash != null)
@@ -769,7 +737,8 @@ if(FabricLoader.getInstance().getEnvironmentType() == EnvType.CLIENT)
             return tag;
         }
 
-                public void deserializeNBT(CompoundTag tag)
+        @Override
+        public void deserializeNBT(CompoundTag tag)
         {
             if(tag.contains("Flash", Tag.TAG_COMPOUND))
             {
@@ -808,10 +777,8 @@ if(FabricLoader.getInstance().getEnvironmentType() == EnvType.CLIENT)
         }
     }
 
-    public static class Modules implements IEditorMenu
+    public static class Modules implements NbtSerializable<CompoundTag>
     {
-        private transient Zoom cachedZoom;
-
         @Optional
         @Nullable
         private Zoom zoom;
@@ -828,52 +795,21 @@ if(FabricLoader.getInstance().getEnvironmentType() == EnvType.CLIENT)
             return this.attachments;
         }
 
-        @Override
-        public Component getEditorLabel()
-        {
-            return Component.literal("Modules");
-        }
-
-        @Override
-        public void getEditorWidgets(List<Pair<Component, Supplier<IDebugWidget>>> widgets)
-        {
-if(FabricLoader.getInstance().getEnvironmentType() == EnvType.CLIENT)
-            {
-                widgets.add(Pair.of(Component.literal("Enabled Iron Sights"), () -> new DebugToggle(this.zoom != null, val -> {
-                    if(val) {
-                        if(this.cachedZoom != null) {
-                            this.zoom = this.cachedZoom;
-                        } else {
-                            this.zoom = new Zoom();
-                            this.cachedZoom = this.zoom;
-                        }
-                    } else {
-                        this.cachedZoom = this.zoom;
-                        this.zoom = null;
-                    }
-                })));
-
-                widgets.add(Pair.of(Component.literal("Adjust Iron Sights"), () -> new DebugButton(Component.literal(">"), btn -> {
-                    if(btn.active && this.zoom != null) {
-                        Minecraft.getInstance().setScreen(ClientHandler.createEditorScreen(this.zoom));
-                    }
-                }, () -> this.zoom != null)));
-            }
-        }
-
-        public static class Zoom extends Positioned implements IEditorMenu
+        public static class Zoom extends Positioned
         {
             @Optional
             private float fovModifier;
 
-                        public CompoundTag serializeNBT()
+            @Override
+            public CompoundTag serializeNBT()
             {
                 CompoundTag tag = super.serializeNBT();
                 tag.putFloat("FovModifier", this.fovModifier);
                 return tag;
             }
 
-                        public void deserializeNBT(CompoundTag tag)
+            @Override
+            public void deserializeNBT(CompoundTag tag)
             {
                 super.deserializeNBT(tag);
                 if(tag.contains("FovModifier", Tag.TAG_ANY_NUMERIC))
@@ -897,23 +833,6 @@ if(FabricLoader.getInstance().getEnvironmentType() == EnvType.CLIENT)
                 zoom.yOffset = this.yOffset;
                 zoom.zOffset = this.zOffset;
                 return zoom;
-            }
-
-            @Override
-            public Component getEditorLabel()
-            {
-                return Component.literal("Zoom");
-            }
-
-            @Override
-            public void getEditorWidgets(List<Pair<Component, Supplier<IDebugWidget>>> widgets)
-            {
-if(FabricLoader.getInstance().getEnvironmentType() == EnvType.CLIENT)
-                {
-                    widgets.add(Pair.of(Component.literal("FOV Modifier"), () -> new DebugSlider(0.0, 1.0, this.fovModifier, 0.01, 3, val -> {
-                        this.fovModifier = val.floatValue();
-                    })));
-                }
             }
 
             public float getFovModifier()
@@ -957,7 +876,7 @@ if(FabricLoader.getInstance().getEnvironmentType() == EnvType.CLIENT)
             }
         }
 
-        public static class Attachments
+        public static class Attachments implements NbtSerializable<CompoundTag>
         {
             @Optional
             @Nullable
@@ -996,7 +915,8 @@ if(FabricLoader.getInstance().getEnvironmentType() == EnvType.CLIENT)
                 return this.underBarrel;
             }
 
-                        public CompoundTag serializeNBT()
+            @Override
+            public CompoundTag serializeNBT()
             {
                 CompoundTag tag = new CompoundTag();
                 if(this.scope != null)
@@ -1018,7 +938,8 @@ if(FabricLoader.getInstance().getEnvironmentType() == EnvType.CLIENT)
                 return tag;
             }
 
-                        public void deserializeNBT(CompoundTag tag)
+            @Override
+            public void deserializeNBT(CompoundTag tag)
             {
                 if(tag.contains("Scope", Tag.TAG_COMPOUND))
                 {
@@ -1090,7 +1011,8 @@ if(FabricLoader.getInstance().getEnvironmentType() == EnvType.CLIENT)
             }
         }
 
-                public CompoundTag serializeNBT()
+        @Override
+        public CompoundTag serializeNBT()
         {
             CompoundTag tag = new CompoundTag();
             if(this.zoom != null)
@@ -1101,7 +1023,8 @@ if(FabricLoader.getInstance().getEnvironmentType() == EnvType.CLIENT)
             return tag;
         }
 
-                public void deserializeNBT(CompoundTag tag)
+        @Override
+        public void deserializeNBT(CompoundTag tag)
         {
             if(tag.contains("Zoom", Tag.TAG_COMPOUND))
             {
@@ -1138,7 +1061,7 @@ if(FabricLoader.getInstance().getEnvironmentType() == EnvType.CLIENT)
         }
     }
 
-    public static class Positioned
+    public static class Positioned implements NbtSerializable<CompoundTag>
     {
         @Optional
         protected double xOffset;
@@ -1147,7 +1070,8 @@ if(FabricLoader.getInstance().getEnvironmentType() == EnvType.CLIENT)
         @Optional
         protected double zOffset;
 
-                public CompoundTag serializeNBT()
+        @Override
+        public CompoundTag serializeNBT()
         {
             CompoundTag tag = new CompoundTag();
             tag.putDouble("XOffset", this.xOffset);
@@ -1156,7 +1080,8 @@ if(FabricLoader.getInstance().getEnvironmentType() == EnvType.CLIENT)
             return tag;
         }
 
-                public void deserializeNBT(CompoundTag tag)
+        @Override
+        public void deserializeNBT(CompoundTag tag)
         {
             if(tag.contains("XOffset", Tag.TAG_ANY_NUMERIC))
             {
@@ -1276,14 +1201,16 @@ if(FabricLoader.getInstance().getEnvironmentType() == EnvType.CLIENT)
             this.deserializeNBT(tag);
         }
 
-                public CompoundTag serializeNBT()
+        @Override
+        public CompoundTag serializeNBT()
         {
             CompoundTag tag = super.serializeNBT();
             tag.putDouble("Scale", this.scale);
             return tag;
         }
 
-                public void deserializeNBT(CompoundTag tag)
+        @Override
+        public void deserializeNBT(CompoundTag tag)
         {
             super.deserializeNBT(tag);
             if(tag.contains("Scale", Tag.TAG_ANY_NUMERIC))
@@ -1320,7 +1247,8 @@ if(FabricLoader.getInstance().getEnvironmentType() == EnvType.CLIENT)
         }
     }
 
-        public CompoundTag serializeNBT()
+    @Override
+    public CompoundTag serializeNBT()
     {
         CompoundTag tag = new CompoundTag();
         tag.put("General", this.general.serializeNBT());
@@ -1331,7 +1259,8 @@ if(FabricLoader.getInstance().getEnvironmentType() == EnvType.CLIENT)
         return tag;
     }
 
-        public void deserializeNBT(CompoundTag tag)
+    @Override
+    public void deserializeNBT(CompoundTag tag)
     {
         if(tag.contains("General", Tag.TAG_COMPOUND))
         {
@@ -1430,13 +1359,13 @@ if(FabricLoader.getInstance().getEnvironmentType() == EnvType.CLIENT)
 
     public static ItemStack getScopeStack(ItemStack gun)
     {
-        CompoundTag compound = gun.getTag();
+        CompoundTag compound = StackData.get(gun);
         if(compound != null && compound.contains("Attachments", Tag.TAG_COMPOUND))
         {
             CompoundTag attachment = compound.getCompound("Attachments");
             if(attachment.contains("Scope", Tag.TAG_COMPOUND))
             {
-                return ItemStack.of(attachment.getCompound("Scope"));
+                return StackData.parseItem(attachment.getCompound("Scope"));
             }
         }
         return ItemStack.EMPTY;
@@ -1447,7 +1376,7 @@ if(FabricLoader.getInstance().getEnvironmentType() == EnvType.CLIENT)
         if(!gun.canAttachType(type))
             return false;
 
-        CompoundTag compound = stack.getTag();
+        CompoundTag compound = StackData.get(stack);
         if(compound != null && compound.contains("Attachments", Tag.TAG_COMPOUND))
         {
             CompoundTag attachment = compound.getCompound("Attachments");
@@ -1459,20 +1388,16 @@ if(FabricLoader.getInstance().getEnvironmentType() == EnvType.CLIENT)
     @Nullable
     public static Scope getScope(ItemStack gun)
     {
-        CompoundTag compound = gun.getTag();
+        CompoundTag compound = StackData.get(gun);
         if(compound != null && compound.contains("Attachments", Tag.TAG_COMPOUND))
         {
             CompoundTag attachment = compound.getCompound("Attachments");
             if(attachment.contains("Scope", Tag.TAG_COMPOUND))
             {
-                ItemStack scopeStack = ItemStack.of(attachment.getCompound("Scope"));
+                ItemStack scopeStack = StackData.parseItem(attachment.getCompound("Scope"));
                 Scope scope = null;
                 if(scopeStack.getItem() instanceof ScopeItem scopeItem)
                 {
-                    if(FabricGunMod.isDebugging())
-                    {
-                        return Debug.getScope(scopeItem);
-                    }
                     scope = scopeItem.getProperties();
                 }
                 return scope;
@@ -1483,13 +1408,13 @@ if(FabricLoader.getInstance().getEnvironmentType() == EnvType.CLIENT)
 
     public static ItemStack getAttachment(IAttachment.Type type, ItemStack gun)
     {
-        CompoundTag compound = gun.getTag();
+        CompoundTag compound = StackData.get(gun);
         if(compound != null && compound.contains("Attachments", Tag.TAG_COMPOUND))
         {
             CompoundTag attachment = compound.getCompound("Attachments");
             if(attachment.contains(type.getTagKey(), Tag.TAG_COMPOUND))
             {
-                return ItemStack.of(attachment.getCompound(type.getTagKey()));
+                return StackData.parseItem(attachment.getCompound(type.getTagKey()));
             }
         }
         return ItemStack.EMPTY;
@@ -1497,8 +1422,8 @@ if(FabricLoader.getInstance().getEnvironmentType() == EnvType.CLIENT)
 
     public static float getAdditionalDamage(ItemStack gunStack)
     {
-        CompoundTag tag = gunStack.getOrCreateTag();
-        return tag.getFloat("AdditionalDamage");
+        CompoundTag tag = StackData.get(gunStack);
+        return tag != null ? tag.getFloat("AdditionalDamage") : 0.0F;
     }
 
     public static AmmoContext findAmmo(Player player, ResourceLocation id)
@@ -1507,8 +1432,7 @@ if(FabricLoader.getInstance().getEnvironmentType() == EnvType.CLIENT)
         {
             Item item = BuiltInRegistries.ITEM.get(id);
             ItemStack ammo = item != null ? new ItemStack(item, Integer.MAX_VALUE) : ItemStack.EMPTY;
-            // Creative reloads from nothing; no inventory is touched.
-            return AmmoContext.infinite(ammo);
+            return new AmmoContext(ammo);
         }
         for(int i = 0; i < player.getInventory().getContainerSize(); ++i)
         {
@@ -1518,23 +1442,8 @@ if(FabricLoader.getInstance().getEnvironmentType() == EnvType.CLIENT)
                 return new AmmoContext(stack, player.getInventory());
             }
         }
-        AmmoContext ctx = AmmoContext.NONE;
-        if(FabricGunMod.backpackedLoaded)
-        {
-            ctx = BackpackHelper.findAmmo(player, id);
-        }
-        if(FabricGunMod.sopLoaded && ctx.isEmpty())
-        {
-            ctx = SophisticatedHelper.findAmmo(player, id);
-        }
-        if(FabricGunMod.travelersBackpackLoaded && ctx.isEmpty())
-        {
-            ctx = TravelersBackpackHelper.findAmmo(player, id);
-        }
-        if(FabricGunMod.l2BackpackLoaded && ctx.isEmpty()) {
-            ctx = L2BackpackHelper.findAmmo(player, id);
-        }
-        return ctx;
+        // Backpack mod lookups from the reference are out of scope for this port
+        return AmmoContext.NONE;
     }
 
     public static boolean isAmmo(ItemStack stack, ResourceLocation id)
@@ -1544,8 +1453,8 @@ if(FabricLoader.getInstance().getEnvironmentType() == EnvType.CLIENT)
 
     public static boolean hasAmmo(ItemStack gunStack)
     {
-        CompoundTag tag = gunStack.getOrCreateTag();
-        return tag.getBoolean("IgnoreAmmo") || tag.getInt("AmmoCount") > 0;
+        CompoundTag tag = StackData.get(gunStack);
+        return tag != null && (tag.getBoolean("IgnoreAmmo") || tag.getInt("AmmoCount") > 0);
     }
 
     public static float getFovModifier(ItemStack stack, Gun modifiedGun)

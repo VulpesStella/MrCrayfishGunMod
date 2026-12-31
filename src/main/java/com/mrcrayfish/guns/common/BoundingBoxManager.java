@@ -1,16 +1,11 @@
 package com.mrcrayfish.guns.common;
 
-import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
-import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
-import net.minecraft.server.MinecraftServer;
-import com.mrcrayfish.guns.Config;
 import com.mrcrayfish.guns.common.headshot.BasicHeadshotBox;
 import com.mrcrayfish.guns.common.headshot.ChildHeadshotBox;
 import com.mrcrayfish.guns.common.headshot.NoChildHeadshotBox;
 import com.mrcrayfish.guns.common.headshot.NoChildRotatedHeadshotBox;
 import com.mrcrayfish.guns.common.headshot.RotatedHeadshotBox;
 import com.mrcrayfish.guns.interfaces.IHeadshotBox;
-import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
@@ -18,11 +13,9 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
-import javax.annotation.Nullable;
+import org.jetbrains.annotations.Nullable;
 import java.util.HashMap;
-import java.util.LinkedList;
 import java.util.Map;
-import java.util.WeakHashMap;
 
 //TODO retrieve this data from a datapack
 
@@ -32,7 +25,6 @@ import java.util.WeakHashMap;
 public class BoundingBoxManager
 {
     private static Map<EntityType<?>, IHeadshotBox<?>> headshotBoxes = new HashMap<>();
-    private static WeakHashMap<Player, LinkedList<AABB>> playerBoxes = new WeakHashMap<>();
 
     static
     {
@@ -109,46 +101,5 @@ public class BoundingBoxManager
         return (IHeadshotBox<T>) headshotBoxes.get(type);
     }
 
-    /**
-     * Fabric port: registered unconditionally from FabricGunMod; the config gate stays
-     * inside the tick (same behavior as the conditional Forge registration plus the
-     * original in-method check).
-     */
-    public void onPlayerTick(MinecraftServer server)
-    {
-        if(!Config.COMMON.gameplay.improvedHitboxes.get())
-            return;
-
-        for(Player player : server.getPlayerList().getPlayers())
-        {
-            if(player.isSpectator())
-            {
-                playerBoxes.remove(player);
-                continue;
-            }
-            LinkedList<AABB> boxes = playerBoxes.computeIfAbsent(player, p -> new LinkedList<>());
-            boxes.addFirst(player.getBoundingBox());
-            if(boxes.size() > 20)
-            {
-                boxes.removeLast();
-            }
-        }
-    }
-
-    public void register()
-    {
-        ServerTickEvents.END_SERVER_TICK.register(server -> this.onPlayerTick(server));
-        ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> playerBoxes.remove(handler.player));
-    }
-
-    public static AABB getBoundingBox(Player entity, int ping)
-    {
-        if(playerBoxes.containsKey(entity))
-        {
-            LinkedList<AABB> boxes = playerBoxes.get(entity);
-            int index = Mth.clamp(ping, 0, boxes.size() - 1);
-            return boxes.get(index);
-        }
-        return entity.getBoundingBox();
-    }
+    // TODO(config): gameplay.improvedHitboxes (lag compensation, off by default) is not ported
 }

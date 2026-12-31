@@ -1,0 +1,1 @@
+{"anvil_cost":8,"description":{"translate":"enchantment.cgm.fire_starter"},"effects":{},"exclusive_set":"#cgm:exclusive_set/projectile","max_cost":{"base":45,"per_level_above_first":0},"max_level":1,"min_cost":{"base":15,"per_level_above_first":0},"slots":["mainhand"],"supported_items":"#cgm:enchantable/gun","weight":1}

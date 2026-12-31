@@ -1,30 +1,26 @@
 package com.mrcrayfish.guns.item;
 
-import com.mrcrayfish.guns.FabricGunMod;
-import com.mrcrayfish.guns.client.GunItemStackRenderer;
-import com.mrcrayfish.guns.client.KeyBinds;
 import com.mrcrayfish.guns.common.Gun;
 import com.mrcrayfish.guns.common.NetworkGunManager;
-import com.mrcrayfish.guns.debug.Debug;
-import com.mrcrayfish.guns.enchantment.EnchantmentTypes;
 import com.mrcrayfish.guns.util.GunEnchantmentHelper;
 import com.mrcrayfish.guns.util.GunModifierHelper;
+import com.mrcrayfish.guns.util.StackData;
 import net.minecraft.ChatFormatting;
-import net.minecraft.client.renderer.BlockEntityWithoutLevelRenderer;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
-import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.item.enchantment.Enchantment;
+import net.minecraft.world.item.component.ItemAttributeModifiers;
 import net.minecraft.world.level.Level;
 import net.minecraft.core.registries.BuiltInRegistries;
 
-import javax.annotation.Nullable;
+import org.jetbrains.annotations.Nullable;
 import java.util.List;
-import java.util.Locale;
 import java.util.Objects;
 import java.util.WeakHashMap;
 
@@ -50,7 +46,7 @@ public class GunItem extends Item implements IColored, IMeta
     }
 
     @Override
-    public void appendHoverText(ItemStack stack, @Nullable Level worldIn, List<Component> tooltip, TooltipFlag flag)
+    public void appendHoverText(ItemStack stack, Item.TooltipContext context, List<Component> tooltip, TooltipFlag flag)
     {
         Gun modifiedGun = this.getModifiedGun(stack);
 
@@ -61,7 +57,7 @@ public class GunItem extends Item implements IColored, IMeta
         }
 
         String additionalDamageText = "";
-        CompoundTag tagCompound = stack.getTag();
+        CompoundTag tagCompound = StackData.get(stack);
         if(tagCompound != null)
         {
             if(tagCompound.contains("AdditionalDamage", Tag.TAG_ANY_NUMERIC))
@@ -71,11 +67,11 @@ public class GunItem extends Item implements IColored, IMeta
 
                 if(additionalDamage > 0)
                 {
-                    additionalDamageText = ChatFormatting.GREEN + " +" + ItemStack.ATTRIBUTE_MODIFIER_FORMAT.format(additionalDamage);
+                    additionalDamageText = ChatFormatting.GREEN + " +" + ItemAttributeModifiers.ATTRIBUTE_MODIFIER_FORMAT.format(additionalDamage);
                 }
                 else if(additionalDamage < 0)
                 {
-                    additionalDamageText = ChatFormatting.RED + " " + ItemStack.ATTRIBUTE_MODIFIER_FORMAT.format(additionalDamage);
+                    additionalDamageText = ChatFormatting.RED + " " + ItemAttributeModifiers.ATTRIBUTE_MODIFIER_FORMAT.format(additionalDamage);
                 }
             }
         }
@@ -83,7 +79,7 @@ public class GunItem extends Item implements IColored, IMeta
         float damage = modifiedGun.getProjectile().getDamage();
         damage = GunModifierHelper.getModifiedProjectileDamage(stack, damage);
         damage = GunEnchantmentHelper.getAcceleratorDamage(stack, damage);
-        tooltip.add(Component.translatable("info.cgm.damage", ChatFormatting.WHITE + ItemStack.ATTRIBUTE_MODIFIER_FORMAT.format(damage) + additionalDamageText).withStyle(ChatFormatting.GRAY));
+        tooltip.add(Component.translatable("info.cgm.damage", ChatFormatting.WHITE + ItemAttributeModifiers.ATTRIBUTE_MODIFIER_FORMAT.format(damage) + additionalDamageText).withStyle(ChatFormatting.GRAY));
 
         if(tagCompound != null)
         {
@@ -97,33 +93,28 @@ public class GunItem extends Item implements IColored, IMeta
                 tooltip.add(Component.translatable("info.cgm.ammo", ChatFormatting.WHITE.toString() + ammoCount + "/" + GunEnchantmentHelper.getAmmoCapacity(stack, modifiedGun)).withStyle(ChatFormatting.GRAY));
             }
         }
-
-        tooltip.add(Component.translatable("info.cgm.attachment_help", KeyBinds.KEY_ATTACHMENTS.getTranslatedKeyMessage().getString().toUpperCase(Locale.ENGLISH)).withStyle(ChatFormatting.YELLOW));
     }
 
-    // Fabric port: Forge IForgeItem#onEntitySwing does not exist on vanilla Item;
-    // gun swing suppression is handled by the MinecraftMixin attack cancel.
-
-    // Fabric port: vanilla Item has no shouldCauseReequipAnimation; kept as internal helper.
-    public boolean shouldCauseReequipAnimation(ItemStack oldStack, ItemStack newStack, boolean slotChanged)
+    @Override
+    public boolean allowComponentsUpdateAnimation(Player player, InteractionHand hand, ItemStack oldStack, ItemStack newStack)
     {
-        return slotChanged;
+        return false;
     }
 
     @Override
     public boolean isBarVisible(ItemStack stack)
     {
-        CompoundTag tagCompound = stack.getOrCreateTag();
+        CompoundTag tagCompound = StackData.get(stack);
         Gun modifiedGun = this.getModifiedGun(stack);
-        return !tagCompound.getBoolean("IgnoreAmmo") && tagCompound.getInt("AmmoCount") != GunEnchantmentHelper.getAmmoCapacity(stack, modifiedGun);
+        return tagCompound != null && !tagCompound.getBoolean("IgnoreAmmo") && tagCompound.getInt("AmmoCount") != GunEnchantmentHelper.getAmmoCapacity(stack, modifiedGun);
     }
 
     @Override
     public int getBarWidth(ItemStack stack)
     {
-        CompoundTag tagCompound = stack.getOrCreateTag();
+        CompoundTag tagCompound = StackData.get(stack);
         Gun modifiedGun = this.getModifiedGun(stack);
-        return (int) (13.0 * (tagCompound.getInt("AmmoCount") / (double) GunEnchantmentHelper.getAmmoCapacity(stack, modifiedGun)));
+        return tagCompound == null ? 0 : (int) (13.0 * (tagCompound.getInt("AmmoCount") / (double) GunEnchantmentHelper.getAmmoCapacity(stack, modifiedGun)));
     }
 
     @Override
@@ -134,7 +125,7 @@ public class GunItem extends Item implements IColored, IMeta
 
     public Gun getModifiedGun(ItemStack stack)
     {
-        CompoundTag tagCompound = stack.getTag();
+        CompoundTag tagCompound = StackData.get(stack);
         if(tagCompound != null && tagCompound.contains("Gun", Tag.TAG_COMPOUND))
         {
             return this.modifiedGunCache.computeIfAbsent(tagCompound, item ->
@@ -151,18 +142,13 @@ public class GunItem extends Item implements IColored, IMeta
                 }
             });
         }
-        if(FabricGunMod.isDebugging())
-        {
-            return Debug.getGun(this);
-        }
         return this.gun;
     }
-
 
     @Override
     public boolean isEnchantable(ItemStack stack)
     {
-        return this.getMaxStackSize() == 1;
+        return stack.getMaxStackSize() == 1;
     }
 
     @Override
@@ -170,5 +156,4 @@ public class GunItem extends Item implements IColored, IMeta
     {
         return 5;
     }
-
 }

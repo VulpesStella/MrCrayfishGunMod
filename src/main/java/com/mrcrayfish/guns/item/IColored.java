@@ -1,18 +1,16 @@
 package com.mrcrayfish.guns.item;
 
-import com.mrcrayfish.guns.Config;
-import net.minecraft.client.color.item.ItemColor;
-import net.minecraft.client.color.item.ItemColors;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.world.item.DyeItem;
 import net.minecraft.world.item.ItemStack;
+import com.mrcrayfish.guns.util.StackData;
 
 import java.util.List;
 
 /**
  * A simple interface to allow items to be colored. Implementing this on an item will automatically
- * register an {@link ItemColor} into {@link ItemColors}. If the item this is implemented on is an
+ * register an ItemColor into ItemColors. If the item this is implemented on is an
  * attachment, it will colored automatically by the color of the weapon if the item does not explicitly
  * have a color set.
  * <p>
@@ -39,8 +37,8 @@ public interface IColored
      */
     default boolean hasColor(ItemStack stack)
     {
-        CompoundTag tagCompound = stack.getOrCreateTag();
-        return tagCompound.contains("Color", Tag.TAG_INT);
+        CompoundTag tagCompound = StackData.get(stack);
+        return tagCompound != null && tagCompound.contains("Color", Tag.TAG_INT);
     }
 
     /**
@@ -51,8 +49,8 @@ public interface IColored
      */
     default int getColor(ItemStack stack)
     {
-        CompoundTag tagCompound = stack.getOrCreateTag();
-        return tagCompound.getInt("Color");
+        CompoundTag tagCompound = StackData.get(stack);
+        return tagCompound != null ? tagCompound.getInt("Color") : -1;
     }
 
     /**
@@ -63,8 +61,7 @@ public interface IColored
      */
     default void setColor(ItemStack stack, int color)
     {
-        CompoundTag tagCompound = stack.getOrCreateTag();
-        tagCompound.putInt("Color", color);
+        StackData.update(stack, tagCompound -> tagCompound.putInt("Color", color));
     }
 
     /**
@@ -74,8 +71,7 @@ public interface IColored
      */
     default void removeColor(ItemStack stack)
     {
-        CompoundTag tagCompound = stack.getOrCreateTag();
-        tagCompound.remove("Color");
+        StackData.update(stack, tagCompound -> tagCompound.remove("Color"));
     }
 
     /**
@@ -113,10 +109,10 @@ public interface IColored
 
             for(DyeItem dyeitem : dyes)
             {
-                float[] colorComponents = dyeitem.getDyeColor().getTextureDiffuseColors();
-                int red = (int) (colorComponents[0] * 255.0F);
-                int green = (int) (colorComponents[1] * 255.0F);
-                int blue = (int) (colorComponents[2] * 255.0F);
+                int diffuseColor = dyeitem.getDyeColor().getTextureDiffuseColor();
+                int red = diffuseColor >> 16 & 255;
+                int green = diffuseColor >> 8 & 255;
+                int blue = diffuseColor & 255;
                 maxColor += Math.max(red, Math.max(green, blue));
                 combinedColors[0] += red;
                 combinedColors[1] += green;
@@ -150,7 +146,8 @@ public interface IColored
     {
         if(stack.getItem() instanceof IColored colored)
         {
-            return colored.canColor(stack) || Config.SERVER.experimental.forceDyeableAttachments.get();
+            // TODO(config): || Config.SERVER.experimental.forceDyeableAttachments (default false); no plan task ports Config
+            return colored.canColor(stack);
         }
         return false;
     }

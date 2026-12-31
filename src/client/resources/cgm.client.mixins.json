@@ -1,0 +1,23 @@
+{
+  "required": true,
+  "package": "com.mrcrayfish.guns.mixin.client",
+  "compatibilityLevel": "JAVA_21",
+  "client": [
+    "CameraMixin",
+    "GameRendererMixin",
+    "GuiMixin",
+    "ItemInHandLayerMixin",
+    "ItemInHandRendererAccessor",
+    "ItemInHandRendererMixin",
+    "ItemRendererAccessor",
+    "MinecraftMixin",
+    "MouseHandlerMixin",
+    "PlayerModelMixin",
+    "PlayerRendererMixin",
+    "SoundEngineAccessor",
+    "SoundEngineMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

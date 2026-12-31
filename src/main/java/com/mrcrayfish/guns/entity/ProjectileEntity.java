@@ -1,7 +1,8 @@
 package com.mrcrayfish.guns.entity;
 
+import com.mrcrayfish.guns.util.StackData;
+
 import com.mrcrayfish.framework.api.network.LevelLocation;
-import com.mrcrayfish.guns.Config;
 import com.mrcrayfish.guns.common.BoundingBoxManager;
 import com.mrcrayfish.guns.common.Gun;
 import com.mrcrayfish.guns.common.Gun.Projectile;
@@ -20,7 +21,7 @@ import com.mrcrayfish.guns.network.message.S2CMessageBlood;
 import com.mrcrayfish.guns.network.message.S2CMessageProjectileHitBlock;
 import com.mrcrayfish.guns.network.message.S2CMessageProjectileHitEntity;
 import com.mrcrayfish.guns.network.message.S2CMessageRemoveProjectile;
-import com.mrcrayfish.guns.util.BufferUtil;
+import com.mrcrayfish.guns.network.BufferUtil;
 import com.mrcrayfish.guns.util.GunEnchantmentHelper;
 import com.mrcrayfish.guns.util.GunModifierHelper;
 import com.mrcrayfish.guns.util.ReflectionUtil;
@@ -32,7 +33,7 @@ import net.minecraft.core.Direction;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
-import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientGamePacketListener;
 import net.minecraft.network.protocol.game.ClientboundExplodePacket;
@@ -46,6 +47,9 @@ import net.minecraft.world.entity.*;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.world.item.component.CustomModelData;
+import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.world.item.enchantment.EnchantmentHelper;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.Explosion;
@@ -54,11 +58,11 @@ import net.minecraft.world.level.block.*;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.gameevent.GameEvent;
 import net.minecraft.world.level.material.FluidState;
-import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.phys.*;
 import net.minecraft.world.phys.shapes.VoxelShape;
+import net.minecraft.core.registries.BuiltInRegistries;
 
-import javax.annotation.Nullable;
+import org.jetbrains.annotations.Nullable;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -67,10 +71,22 @@ import java.util.function.BiFunction;
 import java.util.function.Function;
 import java.util.function.Predicate;
 
-public class ProjectileEntity extends Entity implements ISpawnDataEntity
+public class ProjectileEntity extends Entity implements ISpawnData
 {
     private static final Predicate<Entity> PROJECTILE_TARGETS = input -> input != null && input.isPickable() && !input.isSpectator();
-    private static final Predicate<BlockState> IGNORE_LEAVES = input -> input != null && Config.COMMON.gameplay.ignoreLeaves.get() && input.getBlock() instanceof LeavesBlock;
+    // TODO(config): defaults of the reference Config
+    private static final boolean IGNORE_LEAVES_ENABLED = true;
+    private static final boolean SLOW_DOWN_IN_FLUIDS = true;
+    private static final double GROW_BOUNDING_BOX = 0.3;
+    private static final boolean HEAD_SHOTS = true;
+    private static final double HEAD_SHOT_MULTIPLIER = 1.25;
+    private static final double CRITICAL_MULTIPLIER = 1.5;
+    private static final boolean GLASS_BREAKING = true;
+    private static final float FRAGILE_BREAK_CHANCE = 1.0F;
+    private static final boolean FRAGILE_DROPS = true;
+    private static final boolean FIRE_BLOCKS = true;
+
+    private static final Predicate<BlockState> IGNORE_LEAVES = input -> input != null && IGNORE_LEAVES_ENABLED && input.getBlock() instanceof LeavesBlock;
 
     protected int shooterId;
     protected LivingEntity shooter;
@@ -97,7 +113,7 @@ public class ProjectileEntity extends Entity implements ISpawnDataEntity
         this.modifiedGun = modifiedGun;
         this.general = modifiedGun.getGeneral();
         this.projectile = modifiedGun.getProjectile();
-        this.entitySize = new EntityDimensions(this.projectile.getSize(), this.projectile.getSize(), false);
+        this.entitySize = EntityDimensions.fixed(this.projectile.getSize(), this.projectile.getSize());
         this.modifiedGravity = modifiedGun.getProjectile().isGravity() ? GunModifierHelper.getModifiedProjectileGravity(weapon, -0.04) : 0.0;
         this.life = GunModifierHelper.getModifiedProjectileLife(weapon, this.projectile.getLife());
 
@@ -118,33 +134,34 @@ public class ProjectileEntity extends Entity implements ISpawnDataEntity
         if(ammo != null)
         {
             int customModelData = -1;
-            if(weapon.getTag() != null)
+            if(StackData.get(weapon) != null)
             {
-                if(weapon.getTag().contains("Model", Tag.TAG_COMPOUND))
+                if(StackData.get(weapon).contains("Model", Tag.TAG_COMPOUND))
                 {
-                    ItemStack model = ItemStack.of(weapon.getTag().getCompound("Model"));
-                    if(model.getTag() != null && model.getTag().contains("CustomModelData"))
+                    ItemStack model = StackData.parseItem(StackData.get(weapon).getCompound("Model"));
+                    CustomModelData modelData = model.get(DataComponents.CUSTOM_MODEL_DATA);
+                    if(modelData != null)
                     {
-                        customModelData = model.getTag().getInt("CustomModelData");
+                        customModelData = modelData.value();
                     }
                 }
             }
             ItemStack ammoStack = new ItemStack(ammo);
             if(customModelData != -1)
             {
-                ammoStack.getOrCreateTag().putInt("CustomModelData", customModelData);
+                ammoStack.set(DataComponents.CUSTOM_MODEL_DATA, new CustomModelData(customModelData));
             }
             this.item = ammoStack;
         }
     }
 
     @Override
-    protected void defineSynchedData() {}
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {}
 
     @Override
     public EntityDimensions getDimensions(Pose pose)
     {
-        return this.entitySize;
+        return this.entitySize != null ? this.entitySize : super.getDimensions(pose);
     }
 
     private Vec3 getDirection(LivingEntity shooter, ItemStack weapon, GunItem item, Gun modifiedGun)
@@ -206,6 +223,12 @@ public class ProjectileEntity extends Entity implements ISpawnDataEntity
     public void tick()
     {
         super.tick();
+        /* Loaded from disk after a chunk unload: shooter and gun are not saved, so the shot is over */
+        if(!this.level().isClientSide() && this.modifiedGun == null)
+        {
+            this.discard();
+            return;
+        }
         this.updateHeading();
         this.onProjectileTick();
 
@@ -220,7 +243,7 @@ public class ProjectileEntity extends Entity implements ISpawnDataEntity
             }
 
             List<EntityResult> hitEntities = null;
-            int level = EnchantmentHelper.getItemEnchantmentLevel(ModEnchantments.COLLATERAL.get(), this.weapon);
+            int level = GunEnchantmentHelper.getLevel(this.weapon, ModEnchantments.COLLATERAL);
             if(level == 0)
             {
                 EntityResult entityResult = this.findEntityOnPath(startVec, endVec);
@@ -259,7 +282,7 @@ public class ProjectileEntity extends Entity implements ISpawnDataEntity
             }
         }
 
-        if (Config.COMMON.gameplay.projectileSlowDownInFluids.get() && this.isInWater()) { // TODO(T08): Forge checked any fluid
+        if (SLOW_DOWN_IN_FLUIDS && (this.isInWater() || this.isInLava())) {
             Vec3 delta = this.getDeltaMovement();
             double dx = delta.x;
             double dy = delta.y;
@@ -364,15 +387,10 @@ public class ProjectileEntity extends Entity implements ISpawnDataEntity
     {
         double expandHeight = entity instanceof Player && !entity.isCrouching() ? 0.0625 : 0.0;
         AABB boundingBox = entity.getBoundingBox();
-        if(Config.COMMON.gameplay.improvedHitboxes.get() && entity instanceof ServerPlayer && this.shooter != null)
-        {
-            int ping = (int) Math.floor((((ServerPlayer) this.shooter).latency / 1000.0) * 20.0 + 0.5);
-            boundingBox = BoundingBoxManager.getBoundingBox((Player) entity, ping);
-        }
         boundingBox = boundingBox.expandTowards(0, expandHeight, 0);
 
         Vec3 hitPos = boundingBox.clip(startVec, endVec).orElse(null);
-        Vec3 grownHitPos = boundingBox.inflate(Config.COMMON.gameplay.growBoundingBoxAmount.get(), 0, Config.COMMON.gameplay.growBoundingBoxAmount.get()).clip(startVec, endVec).orElse(null);
+        Vec3 grownHitPos = boundingBox.inflate(GROW_BOUNDING_BOX, 0, GROW_BOUNDING_BOX).clip(startVec, endVec).orElse(null);
         if(hitPos == null && grownHitPos != null)
         {
             HitResult raytraceresult = rayTraceBlocks(this.level(), new ClipContext(startVec, grownHitPos, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, this), IGNORE_LEAVES);
@@ -385,7 +403,7 @@ public class ProjectileEntity extends Entity implements ISpawnDataEntity
 
         /* Check for headshot */
         boolean headshot = false;
-        if(Config.COMMON.gameplay.enableHeadShots.get() && entity instanceof LivingEntity)
+        if(HEAD_SHOTS && entity instanceof LivingEntity)
         {
             IHeadshotBox<LivingEntity> headshotBox = (IHeadshotBox<LivingEntity>) BoundingBoxManager.getHeadshotBoxes(entity.getType());
             if(headshotBox != null)
@@ -397,7 +415,7 @@ public class ProjectileEntity extends Entity implements ISpawnDataEntity
                     Optional<Vec3> headshotHitPos = box.clip(startVec, endVec);
                     if(headshotHitPos.isEmpty())
                     {
-                        box = box.inflate(Config.COMMON.gameplay.growBoundingBoxAmount.get(), 0, Config.COMMON.gameplay.growBoundingBoxAmount.get());
+                        box = box.inflate(GROW_BOUNDING_BOX, 0, GROW_BOUNDING_BOX);
                         headshotHitPos = box.clip(startVec, endVec);
                     }
                     if(headshotHitPos.isPresent() && (hitPos == null || headshotHitPos.get().distanceTo(hitPos) < 0.5))
@@ -419,7 +437,7 @@ public class ProjectileEntity extends Entity implements ISpawnDataEntity
 
     private void onHit(HitResult result, Vec3 startVec, Vec3 endVec)
     {
-        if(GunProjectileHitEvent.fire(result, this))
+        if(!GunProjectileHitEvent.EVENT.invoker().allowHit(result, this))
         {
             return;
         }
@@ -436,15 +454,15 @@ public class ProjectileEntity extends Entity implements ISpawnDataEntity
             BlockState state = this.level().getBlockState(pos);
             Block block = state.getBlock();
 
-            if(Config.COMMON.gameplay.griefing.enableGlassBreaking.get() && state.is(ModTags.Blocks.FRAGILE))
+            if(GLASS_BREAKING && state.is(ModTags.Blocks.FRAGILE))
             {
                 float destroySpeed = state.getDestroySpeed(this.level(), pos);
                 if(destroySpeed >= 0)
                 {
-                    float chance = Config.COMMON.gameplay.griefing.fragileBaseBreakChance.get().floatValue() / (destroySpeed + 1);
+                    float chance = FRAGILE_BREAK_CHANCE / (destroySpeed + 1);
                     if(this.random.nextFloat() < chance)
                     {
-                        this.level().destroyBlock(pos, Config.COMMON.gameplay.griefing.fragileBlockDrops.get());
+                        this.level().destroyBlock(pos, FRAGILE_DROPS);
                     }
                 }
             }
@@ -476,8 +494,8 @@ public class ProjectileEntity extends Entity implements ISpawnDataEntity
                 bell.attemptToRing(this.level(), pos, blockHitResult.getDirection());
             }
 
-            int fireStarterLevel = EnchantmentHelper.getItemEnchantmentLevel(ModEnchantments.FIRE_STARTER.get(), this.weapon);
-            if(fireStarterLevel > 0 && Config.COMMON.gameplay.griefing.setFireToBlocks.get())
+            int fireStarterLevel = GunEnchantmentHelper.getLevel(this.weapon, ModEnchantments.FIRE_STARTER);
+            if(fireStarterLevel > 0 && FIRE_BLOCKS)
             {
                 BlockPos offsetPos = pos.relative(blockHitResult.getDirection());
                 if(BaseFireBlock.canBePlacedAt(this.level(), offsetPos, blockHitResult.getDirection()))
@@ -506,15 +524,15 @@ public class ProjectileEntity extends Entity implements ISpawnDataEntity
                 }
             }
 
-            int fireStarterLevel = EnchantmentHelper.getItemEnchantmentLevel(ModEnchantments.FIRE_STARTER.get(), this.weapon);
+            int fireStarterLevel = GunEnchantmentHelper.getLevel(this.weapon, ModEnchantments.FIRE_STARTER);
             if(fireStarterLevel > 0)
             {
-                entity.setSecondsOnFire(2);
+                entity.igniteForSeconds(2);
             }
 
             this.onHitEntity(entity, result.getLocation(), startVec, endVec, entityHitResult.isHeadshot());
             level().gameEvent(GameEvent.PROJECTILE_LAND, position(), GameEvent.Context.of(entity));
-            int collateralLevel = EnchantmentHelper.getItemEnchantmentLevel(ModEnchantments.COLLATERAL.get(), weapon);
+            int collateralLevel = GunEnchantmentHelper.getLevel(weapon, ModEnchantments.COLLATERAL);
             if(collateralLevel == 0)
             {
                 this.remove(RemovalReason.KILLED);
@@ -533,7 +551,7 @@ public class ProjectileEntity extends Entity implements ISpawnDataEntity
 
         if(headshot)
         {
-            damage *= Config.COMMON.gameplay.headShotDamageMultiplier.get();
+            damage *= HEAD_SHOT_MULTIPLIER;
         }
 
         DamageSource source = ModDamageTypes.Sources.projectile(this.level().registryAccess(), this, this.shooter);
@@ -567,14 +585,17 @@ public class ProjectileEntity extends Entity implements ISpawnDataEntity
     @Override
     protected void addAdditionalSaveData(CompoundTag compound)
     {
-        compound.put("Projectile", this.projectile.serializeNBT());
-        compound.put("General", this.general.serializeNBT());
+        if(this.projectile != null && this.general != null)
+        {
+            compound.put("Projectile", this.projectile.serializeNBT());
+            compound.put("General", this.general.serializeNBT());
+        }
         compound.putDouble("ModifiedGravity", this.modifiedGravity);
         compound.putInt("MaxLife", this.life);
     }
 
     @Override
-    public void writeSpawnData(FriendlyByteBuf buffer)
+    public void writeSpawnData(RegistryFriendlyByteBuf buffer)
     {
         buffer.writeNbt(this.projectile.serializeNBT());
         buffer.writeNbt(this.general.serializeNBT());
@@ -585,7 +606,7 @@ public class ProjectileEntity extends Entity implements ISpawnDataEntity
     }
 
     @Override
-    public void readSpawnData(FriendlyByteBuf buffer)
+    public void readSpawnData(RegistryFriendlyByteBuf buffer)
     {
         this.projectile = new Gun.Projectile();
         this.projectile.deserializeNBT(buffer.readNbt());
@@ -595,7 +616,7 @@ public class ProjectileEntity extends Entity implements ISpawnDataEntity
         this.item = BufferUtil.readItemStackFromBufIgnoreTag(buffer);
         this.modifiedGravity = buffer.readDouble();
         this.life = buffer.readVarInt();
-        this.entitySize = new EntityDimensions(this.projectile.getSize(), this.projectile.getSize(), false);
+        this.entitySize = EntityDimensions.fixed(this.projectile.getSize(), this.projectile.getSize());
     }
 
     public void updateHeading()
@@ -656,7 +677,7 @@ public class ProjectileEntity extends Entity implements ISpawnDataEntity
         float chance = GunModifierHelper.getCriticalChance(weapon);
         if(rand.nextFloat() < chance)
         {
-            return (float) (damage * Config.COMMON.gameplay.criticalDamageMultiplier.get());
+            return (float) (damage * CRITICAL_MULTIPLIER);
         }
         return damage;
     }
@@ -667,28 +688,18 @@ public class ProjectileEntity extends Entity implements ISpawnDataEntity
         return true;
     }
 
-    // Fabric port: Forge's onRemovedFromWorld hook does not exist on vanilla Entity;
-    // the removal broadcast now rides on remove(RemovalReason), covering the same
-    // cases (kill, discard, chunk unload).
-    @Override
-    public void remove(RemovalReason reason)
+    /** Called from the server entity unload event, see ModEntities. */
+    public void onRemovedFromLevel()
     {
         if(!this.level().isClientSide)
         {
             PacketHandler.getPlayChannel().sendToNearbyPlayers(this::getDeathTargetPoint, new S2CMessageRemoveProjectile(this.getId()));
         }
-        super.remove(reason);
     }
 
     private LevelLocation getDeathTargetPoint()
     {
-        return LevelLocation.create(this.level(), this.getX(), this.getY(), this.getZ(), 256);
-    }
-
-    @Override
-    public Packet<ClientGamePacketListener> getAddEntityPacket()
-    {
-        return super.getAddEntityPacket();
+        return LevelLocation.create((ServerLevel) this.level(), this.getX(), this.getY(), this.getZ(), 256);
     }
 
     /**
@@ -814,9 +825,6 @@ public class ProjectileEntity extends Entity implements ISpawnDataEntity
         Explosion.BlockInteraction mode = breakTerrain ? Explosion.BlockInteraction.DESTROY : Explosion.BlockInteraction.KEEP;
         Explosion explosion = new ProjectileExplosion(world, entity, source, null, entity.getX(), entity.getY(), entity.getZ(), radius, false, mode);
 
-        // TODO(T08): Forge fired an explosion-start hook here (cancellable); Fabric 1.20.1
-        // has no equivalent - explosion cancellability is re-verified in T08.
-
         // Do explosion logic
         explosion.explode();
         explosion.finalizeExplosion(true);
@@ -840,7 +848,9 @@ public class ProjectileEntity extends Entity implements ISpawnDataEntity
         {
             if(player.distanceToSqr(entity.getX(), entity.getY(), entity.getZ()) < 4096)
             {
-                player.connection.send(new ClientboundExplodePacket(entity.getX(), entity.getY(), entity.getZ(), radius, explosion.getToBlow(), explosion.getHitPlayers().get(player)));
+                player.connection.send(new ClientboundExplodePacket(entity.getX(), entity.getY(), entity.getZ(), radius,
+                        explosion.getToBlow(), explosion.getHitPlayers().get(player), explosion.getBlockInteraction(),
+                        explosion.getSmallExplosionParticles(), explosion.getLargeExplosionParticles(), explosion.getExplosionSound()));
             }
         }
     }

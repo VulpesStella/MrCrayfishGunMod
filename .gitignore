@@ -32,3 +32,5 @@ docs/migration/evidence/
 libs/
 run/
 *.log
+
+libs/*.jar

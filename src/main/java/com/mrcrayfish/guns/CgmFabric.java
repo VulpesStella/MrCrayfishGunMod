@@ -1,0 +1,46 @@
+package com.mrcrayfish.guns;
+
+import com.mrcrayfish.framework.api.FrameworkAPI;
+import com.mrcrayfish.guns.common.CustomGunLoader;
+import com.mrcrayfish.guns.common.NetworkGunManager;
+import com.mrcrayfish.guns.common.ProjectileManager;
+import com.mrcrayfish.guns.common.SpreadTracker;
+import com.mrcrayfish.guns.entity.GrenadeEntity;
+import com.mrcrayfish.guns.entity.MissileEntity;
+import com.mrcrayfish.guns.init.ModEffects;
+import com.mrcrayfish.guns.init.ModEntities;
+import com.mrcrayfish.guns.init.ModItems;
+import com.mrcrayfish.guns.init.ModParticleTypes;
+import com.mrcrayfish.guns.init.ModSounds;
+import com.mrcrayfish.guns.init.ModSyncedDataKeys;
+import com.mrcrayfish.guns.network.PacketHandler;
+import com.mrcrayfish.guns.network.SpawnDataPayload;
+import net.fabricmc.api.ModInitializer;
+import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+public class CgmFabric implements ModInitializer {
+    public static final String MOD_ID = "cgm";
+    public static final Logger LOGGER = LoggerFactory.getLogger(MOD_ID);
+
+    @Override
+    public void onInitialize() {
+        ModSounds.register();
+        ModItems.register();
+        ModEffects.register();
+        ModParticleTypes.register();
+        ModEntities.register();
+        ProjectileManager.getInstance().registerFactory(ModItems.GRENADE, (world, entity, weapon, item, modifiedGun) -> new GrenadeEntity(ModEntities.GRENADE, world, entity, weapon, item, modifiedGun));
+        ProjectileManager.getInstance().registerFactory(ModItems.MISSILE, (world, entity, weapon, item, modifiedGun) -> new MissileEntity(ModEntities.MISSILE, world, entity, weapon, item, modifiedGun));
+        PacketHandler.init();
+        PayloadTypeRegistry.playS2C().register(SpawnDataPayload.TYPE, SpawnDataPayload.STREAM_CODEC);
+        FrameworkAPI.registerSyncedDataKey(ModSyncedDataKeys.AIMING);
+        FrameworkAPI.registerSyncedDataKey(ModSyncedDataKeys.RELOADING);
+        FrameworkAPI.registerSyncedDataKey(ModSyncedDataKeys.SHOOTING);
+        NetworkGunManager.register();
+        CustomGunLoader.register();
+        SpreadTracker.register();
+        LOGGER.info("CGM Fabric: items, sounds, entities and network registered");
+    }
+}

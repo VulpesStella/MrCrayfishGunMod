@@ -4,24 +4,22 @@ import com.google.common.collect.ImmutableMap;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonElement;
-import com.mrcrayfish.guns.FabricGunMod;
+import com.mrcrayfish.guns.CgmFabric;
 import com.mrcrayfish.guns.Reference;
 import com.mrcrayfish.guns.annotation.Validator;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
+import net.fabricmc.fabric.api.resource.IdentifiableResourceReloadListener;
+import net.fabricmc.fabric.api.resource.ResourceManagerHelper;
 import net.minecraft.Util;
-import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.packs.PackType;
 import net.minecraft.server.packs.resources.ResourceManager;
 import net.minecraft.server.packs.resources.SimpleJsonResourceReloadListener;
 import net.minecraft.util.profiling.ProfilerFiller;
 import net.minecraft.world.item.ItemStack;
-import net.fabricmc.fabric.api.resource.IdentifiableResourceReloadListener;
-import net.fabricmc.fabric.api.resource.ResourceManagerHelper;
-import net.minecraft.server.packs.PackType;
 
-import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.Executor;
-
-import javax.annotation.Nullable;
+import org.jetbrains.annotations.Nullable;
 import java.io.InvalidObjectException;
 import java.util.HashMap;
 import java.util.Map;
@@ -29,7 +27,7 @@ import java.util.Map;
 /**
  * Author: MrCrayfish
  */
-public class CustomGunLoader extends SimpleJsonResourceReloadListener
+public class CustomGunLoader extends SimpleJsonResourceReloadListener implements IdentifiableResourceReloadListener
 {
     private static final Gson GSON_INSTANCE = Util.make(() -> {
         GsonBuilder builder = new GsonBuilder();
@@ -63,12 +61,12 @@ public class CustomGunLoader extends SimpleJsonResourceReloadListener
                 }
                 else
                 {
-                    FabricGunMod.LOGGER.error("Couldn't load data file {} as it is missing or malformed", resourceLocation);
+                    CgmFabric.LOGGER.error("Couldn't load data file {} as it is missing or malformed", resourceLocation);
                 }
             }
             catch(InvalidObjectException e)
             {
-                FabricGunMod.LOGGER.error("Missing required properties for {}", resourceLocation);
+                CgmFabric.LOGGER.error("Missing required properties for {}", resourceLocation);
                 e.printStackTrace();
             }
             catch(IllegalAccessException e)
@@ -77,6 +75,7 @@ public class CustomGunLoader extends SimpleJsonResourceReloadListener
             }
         });
         this.customGunMap = builder.build();
+        instance = this;
     }
 
     /**
@@ -84,12 +83,12 @@ public class CustomGunLoader extends SimpleJsonResourceReloadListener
      *
      * @param buffer a packet buffer get
      */
-    public void writeCustomGuns(FriendlyByteBuf buffer)
+    public void writeCustomGuns(RegistryFriendlyByteBuf buffer)
     {
         buffer.writeVarInt(this.customGunMap.size());
         this.customGunMap.forEach((id, gun) -> {
             buffer.writeResourceLocation(id);
-            buffer.writeNbt(gun.serializeNBT());
+            buffer.writeNbt(gun.serializeNBT(buffer.registryAccess()));
         });
     }
 
@@ -99,7 +98,7 @@ public class CustomGunLoader extends SimpleJsonResourceReloadListener
      * @param buffer a packet buffer get
      * @return a map of registered guns from the server
      */
-    public static ImmutableMap<ResourceLocation, CustomGun> readCustomGuns(FriendlyByteBuf buffer)
+    public static ImmutableMap<ResourceLocation, CustomGun> readCustomGuns(RegistryFriendlyByteBuf buffer)
     {
         int size = buffer.readVarInt();
         if(size > 0)
@@ -109,7 +108,7 @@ public class CustomGunLoader extends SimpleJsonResourceReloadListener
             {
                 ResourceLocation id = buffer.readResourceLocation();
                 CustomGun customGun = new CustomGun();
-                customGun.deserializeNBT(buffer.readNbt());
+                customGun.deserializeNBT(buffer.registryAccess(), buffer.readNbt());
                 builder.put(id, customGun);
             }
             return builder.build();
@@ -117,28 +116,16 @@ public class CustomGunLoader extends SimpleJsonResourceReloadListener
         return ImmutableMap.of();
     }
 
-    /**
-     * Fabric port: fresh CustomGunLoader per data reload, mirroring the baseline
-     * AddReloadListenerEvent behavior.
-     */
+    @Override
+    public ResourceLocation getFabricId()
+    {
+        return ResourceLocation.fromNamespaceAndPath(Reference.MOD_ID, "custom_guns");
+    }
+
     public static void register()
     {
-        ResourceManagerHelper.get(PackType.SERVER_DATA).registerReloadListener(new IdentifiableResourceReloadListener()
-        {
-            @Override
-            public ResourceLocation getFabricId()
-            {
-                return new ResourceLocation(Reference.MOD_ID, "custom_gun_loader");
-            }
-
-            @Override
-            public CompletableFuture<Void> reload(PreparationBarrier preparationBarrier, ResourceManager resourceManager, ProfilerFiller prepareProfiler, ProfilerFiller applyProfiler, Executor prepareExecutor, Executor applyExecutor)
-            {
-                CustomGunLoader customGunLoader = new CustomGunLoader();
-                CustomGunLoader.instance = customGunLoader;
-                return customGunLoader.reload(preparationBarrier, resourceManager, prepareProfiler, applyProfiler, prepareExecutor, applyExecutor);
-            }
-        });
+        ResourceManagerHelper.get(PackType.SERVER_DATA).registerReloadListener(new CustomGunLoader());
+        ServerLifecycleEvents.SERVER_STOPPED.register(server -> instance = null);
     }
 
     @Nullable

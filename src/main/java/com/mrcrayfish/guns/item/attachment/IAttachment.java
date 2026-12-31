@@ -3,7 +3,7 @@ package com.mrcrayfish.guns.item.attachment;
 import com.mrcrayfish.guns.item.attachment.impl.Attachment;
 import net.minecraft.world.item.ItemStack;
 
-import javax.annotation.Nullable;
+import org.jetbrains.annotations.Nullable;
 
 /**
  * The base attachment interface

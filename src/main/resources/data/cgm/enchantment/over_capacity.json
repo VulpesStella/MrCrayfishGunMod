@@ -1,0 +1,1 @@
+{"anvil_cost":4,"description":{"translate":"enchantment.cgm.over_capacity"},"effects":{},"exclusive_set":"#cgm:exclusive_set/weapon","max_cost":{"base":55,"per_level_above_first":10},"max_level":3,"min_cost":{"base":5,"per_level_above_first":10},"slots":["mainhand"],"supported_items":"#cgm:enchantable/gun","weight":2}

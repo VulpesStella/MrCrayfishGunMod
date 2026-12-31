@@ -1,6 +1,5 @@
 package com.mrcrayfish.guns.entity;
 
-import com.mrcrayfish.guns.Config;
 import com.mrcrayfish.guns.common.Gun;
 import com.mrcrayfish.guns.item.GunItem;
 import net.minecraft.core.BlockPos;
@@ -19,6 +18,10 @@ import net.minecraft.world.phys.Vec3;
  */
 public class MissileEntity extends ProjectileEntity
 {
+    // TODO(config): defaults of the reference Config
+    private static final boolean BLOCK_REMOVAL = false;
+    private static final float EXPLOSION_RADIUS = 5.0F;
+
     public MissileEntity(EntityType<? extends ProjectileEntity> entityType, Level worldIn)
     {
         super(entityType, worldIn);
@@ -49,18 +52,18 @@ public class MissileEntity extends ProjectileEntity
     @Override
     protected void onHitEntity(Entity entity, Vec3 hitVec, Vec3 startVec, Vec3 endVec, boolean headshot)
     {
-        createExplosion(this, Config.COMMON.missiles.explosionRadius.get().floatValue(), Config.COMMON.missiles.enableBlockRemoval.get());
+        createExplosion(this, EXPLOSION_RADIUS, BLOCK_REMOVAL);
     }
 
     @Override
     protected void onHitBlock(BlockState state, BlockPos pos, Direction face, double x, double y, double z)
     {
-        createExplosion(this, Config.COMMON.missiles.explosionRadius.get().floatValue(), Config.COMMON.missiles.enableBlockRemoval.get());
+        createExplosion(this, EXPLOSION_RADIUS, BLOCK_REMOVAL);
     }
 
     @Override
     public void onExpired()
     {
-        createExplosion(this, Config.COMMON.missiles.explosionRadius.get().floatValue(), Config.COMMON.missiles.enableBlockRemoval.get());
+        createExplosion(this, EXPLOSION_RADIUS, BLOCK_REMOVAL);
     }
 }
